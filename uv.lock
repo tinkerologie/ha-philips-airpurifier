@@ -1309,11 +1309,11 @@ wheels = [
 
 [[package]]
 name = "infrared-protocols"
-version = "10.7.0"
+version = "10.8.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/8e/6f/2e49002c5c34dd448e9a8caea5607166a18c2406dc9db8445adba0706294/infrared_protocols-10.7.0.tar.gz", hash = "sha256:e4d2c237f095256bd6fbdbe87119848c6dc9a11d78276c5af93306ce26fe322e", size = 123057, upload-time = "2026-11-10T17:53:19.891Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/5c/cbd7cc0f47672e6c0a23654e2f23e8761b834caac2619c6b315274009f3e/infrared_protocols-10.8.0.tar.gz", hash = "sha256:ba951c26687944e7a5bc5382ee31db509381414a79180ca244b1d2d817839d0a", size = 122936, upload-time = "2026-11-24T14:30:14.113Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d5/fa/6a008f23f657bd7b42e68ca6461209db5e6ca8dcba22a89ba533b7cb48fd/infrared_protocols-10.7.0-py3-none-any.whl", hash = "sha256:a01537b3712c2b1d52a11fc7b72afe44a2fe56fd62515f23bd22ddd6a49079af", size = 186705, upload-time = "2026-11-10T17:53:18.53Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/28/67f3e9b989ebd2d2c3c5efb3e81d12df45038f25053c192e776ccde7c1e7/infrared_protocols-10.8.0-py3-none-any.whl", hash = "sha256:4fdc044aaba53c907312d0212bb6d3ec3dc73204958912f58f96e85c15ec32ef", size = 189665, upload-time = "2026-11-24T14:30:12.874Z" },
 ]
 
 [[package]]
