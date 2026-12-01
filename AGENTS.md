@@ -6,15 +6,14 @@ All AI coding assistants (Claude Code, Gemini, GitHub Copilot, Cursor, Roo, Devi
 
 1. Issue-First Requirement: Never start writing code or creating pull requests without an existing GitHub Issue.
 2. Issue Template: Issues must be created using the official Issue Forms (`01-bug-report.yml` for bugs or `02-enhancement-request.yml` for enhancements).
-3. CodeRabbit AI Plan: Use an available Coding Plan. If the free plan or quota cannot provide one, follow the planning and review fallback in [organisation governance](https://github.com/tinkerologie/.github/blob/main/GOVERNANCE.md#free-tier-planning-and-review). Never enable paid usage or retry repeatedly.
-4. Branch Discipline: Always create and work on a dedicated branch (`feat/<issue-id>-<description>` or `fix/<issue-id>-<description>`). NEVER commit directly to `main`.
-5. Documentation & Changelog: Update `CHANGELOG.md` under `## [Unreleased]` for any user-facing or architectural changes.
-6. Local Verification: Run all test, lint, format, and typecheck commands locally before committing. All tests must pass with zero errors and zero warnings.
-7. PR Template Completion: Always use `.github/PULL_REQUEST_TEMPLATE.md`. Complete all fields, link the issue using `Closes #<id>` or `Fixes #<id>` when the PR fully resolves it, or `Part of #<id>` for partial work (only maintainers with write access may write `None`, for housekeeping), and check all Pre-Submission Governance boxes with real terminal output.
-8. Draft PR First: ALWAYS open pull requests as DRAFT (`gh pr create --draft`).
-9. CI Verification: Wait for CI workflows to run on the draft PR and verify that all status checks pass.
-10. Ready for Review: Only mark the PR as ready for review (`gh pr ready`) once all checks pass and all due diligence is verified.
-11. Review Clearance: Review and resolve all available review comments; Copilot Free PR review is not a required service. Ensure Codecov reports show zero errors, zero warnings, and no coverage drop.
+3. Branch Discipline: Always create and work on a dedicated branch (`feat/<issue-id>-<description>` or `fix/<issue-id>-<description>`). NEVER commit directly to `main`.
+4. Documentation & Changelog: Update `CHANGELOG.md` under `## [Unreleased]` for any user-facing or architectural changes.
+5. Local Verification: Run all test, lint, format, and typecheck commands locally before committing. All tests must pass with zero errors and zero warnings.
+6. PR Template Completion: Always use `.github/PULL_REQUEST_TEMPLATE.md`. Complete all fields, link the issue using `Closes #<id>` or `Fixes #<id>` when the PR fully resolves it, or `Part of #<id>` for partial work (only maintainers with write access may write `None`, for housekeeping), and check all Pre-Submission Governance boxes with real terminal output.
+7. Draft PR First: ALWAYS open pull requests as DRAFT (`gh pr create --draft`).
+8. CI Verification: Wait for CI workflows to run on the draft PR and verify that all status checks pass.
+9. Ready for Review: Only mark the PR as ready for review (`gh pr ready`) once all checks pass and all due diligence is verified.
+10. Review Clearance: Review and resolve all available review comments; Copilot Free PR review is not a required service. Ensure Codecov reports show zero errors, zero warnings, and no coverage drop.
 
 This document provides guidance for AI coding agents working on this Home Assistant custom integration project.
 
@@ -621,8 +620,7 @@ These rules apply to every contributor, including AI coding agents. The full org
 
 1. **Issue first.** Open an issue with the bug or enhancement template before opening a pull
    request. Keep the title prefix `[Bug]:` or `[Enhancement]:`, followed by a space and the title.
-   Automation applies the `bug` or `enhancement` label when it can tell the type, and CodeRabbit
-   may post a Coding Plan on the issue. Use it when available; otherwise follow the free-tier planning and review fallback in the linked organisation governance. The labeler skips issues labeled
+   Automation applies the `bug` or `enhancement` label when it can tell the type. The labeler skips issues labeled
    `question`, `duplicate`, `invalid`, `wontfix`, or `no-type`, and never re-adds a type label that
    a maintainer removed.
 2. **Link the issue.** In the PR's **Related Issues** section, write `Closes #<number>` (or `Fixes`
