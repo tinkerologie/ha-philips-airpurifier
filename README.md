@@ -2,6 +2,7 @@
 
 Control compatible Philips air purifiers, humidifiers, fans, and heaters from Home Assistant. The integration uses local CoAP to receive device updates and send commands. After the device joins your network, day-to-day control runs locally.
 
+<!-- ha-marketplace:exclude-start -->
 <!-- BADGES:START -->
 
 [![Latest release](https://img.shields.io/github/v/release/tinkerologie/ha-philips-airpurifier)](https://github.com/tinkerologie/ha-philips-airpurifier/releases/latest)
@@ -10,6 +11,7 @@ Control compatible Philips air purifiers, humidifiers, fans, and heaters from Ho
 [![Apache 2.0 license](https://img.shields.io/github/license/tinkerologie/ha-philips-airpurifier)](./LICENSE)
 
 <!-- BADGES:END -->
+<!-- ha-marketplace:exclude-end -->
 
 [Install](#installation) · [Set up a device](#configuration) · [Check model support](#supported-devices) · [Add dashboard cards](#dashboard-cards) · [Get help](#troubleshooting)
 
@@ -17,15 +19,12 @@ Control compatible Philips air purifiers, humidifiers, fans, and heaters from Ho
 
 You need **Home Assistant 2026.9.0 or later** and a [supported Philips device](#supported-devices) that Home Assistant can reach over your local network. Some firmware versions disable local CoAP or stop responding to it intermittently. If local control is a purchase requirement, verify the firmware or buy from a seller with a return policy.
 
+<!-- ha-marketplace:exclude-start -->
 ### Install from Marketplace
 
 [Marketplace](https://www.home-assistant.io/integrations/marketplace/) is built into Home Assistant 2026.11 and later. Existing HACS installations migrate automatically when you upgrade. For Home Assistant 2026.9 or 2026.10, see [manual installation](#install-manually).
 
-<!-- ha-marketplace:exclude-start -->
-
 [![Open Philips AirPurifier in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tinkerologie&repository=ha-philips-airpurifier&category=integration)
-
-<!-- ha-marketplace:exclude-end -->
 
 1. Open **Settings → Marketplace**.
 2. Search for **Philips AirPurifier**.
@@ -57,6 +56,7 @@ sha256sum -c SHA256SUMS
 On macOS, use `shasum -a 256 -c SHA256SUMS`. The GitHub CLI command verifies the build provenance. The checksum command verifies the downloaded bytes.
 
 </details>
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
@@ -208,6 +208,7 @@ Search [existing issues](https://github.com/tinkerologie/ha-philips-airpurifier/
 
 For a model request, use the [philips-airctrl CLI](https://github.com/tinkerologie/philips-airctrl) to collect status data if the device responds to a status read. Stop the integration for that device before running another local CoAP client. Capture the relevant modes and remove identifiers before attaching the data.
 
+<!-- ha-marketplace:exclude-start -->
 ## Contributing
 
 Read the [contribution guide](./CONTRIBUTING.md) for issue triage, local setup, and pull request checks. See the [changelog](./CHANGELOG.md) for release changes and the [quality scale self-audit](./custom_components/philips_airpurifier/quality_scale.yaml) for implementation status.
@@ -217,3 +218,4 @@ Read the [contribution guide](./CONTRIBUTING.md) for issue triage, local setup, 
 The integration builds on [rgerganov’s protocol research](https://xakcop.com/post/ctrl-air-purifier/), [betaboon’s original CoAP integration](https://github.com/betaboon/philips-airpurifier-coap), and work by [Denaun](https://github.com/Denaun), [mhetzi](https://github.com/mhetzi), [Kraineff](https://github.com/Kraineff), [shexbeer](https://github.com/shexbeer), [Thomas Lovén](https://github.com/thomasloven), and the [project contributors](https://github.com/tinkerologie/ha-philips-airpurifier/graphs/contributors).
 
 The project uses the [Apache 2.0 license](./LICENSE). The bundled icon handling code uses the [MIT license](./custom_components/philips_airpurifier/LICENSE.txt). You can also [support the project on GitHub Sponsors](https://github.com/sponsors/ruaan-deysel).
+<!-- ha-marketplace:exclude-end -->
