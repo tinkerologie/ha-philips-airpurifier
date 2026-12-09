@@ -479,15 +479,25 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 now = loop.time()
                 elapsed = now - self._last_update
                 if elapsed > interval:
-                    self._mark_unavailable("watchdog timeout")
-                    _LOGGER.warning(
-                        "No updates from %s for %d seconds (watchdog interval %d seconds, "
-                        "%d push(es) in this observation session), reconnecting",
-                        self.host,
-                        int(elapsed),
-                        interval,
-                        self._session_pushes,
-                    )
+                    if self._status_nudge_enabled:
+                        _LOGGER.info(
+                            "No updates from %s for %d seconds (nudge watchdog interval %d seconds, "
+                            "%d push(es) in this observation session), reconnecting",
+                            self.host,
+                            int(elapsed),
+                            interval,
+                            self._session_pushes,
+                        )
+                    else:
+                        self._mark_unavailable("watchdog timeout")
+                        _LOGGER.warning(
+                            "No updates from %s for %d seconds (watchdog interval %d seconds, "
+                            "%d push(es) in this observation session), reconnecting",
+                            self.host,
+                            int(elapsed),
+                            interval,
+                            self._session_pushes,
+                        )
                     # Give the reconnect a full interval before checking again.
                     triggered_at = now
                     await self._async_reconnect()

@@ -7,6 +7,17 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+### Fixed
+
+- Push-only models with a status nudge (e.g. HU1509/HU1510/HU4209) no longer mark
+  all entities unavailable during the 30-minute watchdog reconnect when the device
+  has simply been quiet; the last-known state is kept until the nudge confirms the
+  stream is still alive (fixes brief “unknown” moisture/leak alerts for the water
+  tank in Matter/Home).
+- Switches (including the beep control) now read as off when their status key is
+  missing from a partial status response, matching the light entity and preventing
+  Matter from turning the beep back on after a nudge reconnect.
+
 ## [2026.11.2] - 2026-11-23
 
 ### Added
