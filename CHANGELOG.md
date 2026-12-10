@@ -14,6 +14,9 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
   has simply been quiet; the last-known state is kept until the nudge confirms the
   stream is still alive (fixes brief “unknown” moisture/leak alerts for the water
   tank in Matter/Home).
+- Nudge devices also keep their last-known state through the first failed watchdog
+  reconnect attempt when cached status is still available, instead of going
+  unavailable until the retry succeeds.
 - Switches (including the beep control) now read as off when their status key is
   missing from a partial status response, matching the light entity and preventing
   Matter from turning the beep back on after a nudge reconnect.

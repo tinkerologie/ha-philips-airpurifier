@@ -614,7 +614,11 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._reconnect_delay = min(self._reconnect_delay * 2, RECONNECT_MAX_DELAY)
             self._consecutive_reconnect_failures += 1
             self._last_reconnect_error = {"stage": stage, "type": type(err).__name__}
-            self._mark_unavailable("reconnect failed")
+            # first nudge reconnect miss often transient (CoAP sync after
+            # watchdog); keep last-known state until a second failure in a row.
+            defer_unavailable = self._status_nudge_enabled and self.data and self._consecutive_reconnect_failures < 2
+            if not defer_unavailable:
+                self._mark_unavailable("reconnect failed")
             # A timeout has an empty message, so the type is what identifies it.
             _LOGGER.warning(
                 "Reconnect to %s failed at the %s stage (%s: %s), retrying in %s seconds",

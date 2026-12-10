@@ -1033,6 +1033,43 @@ async def test_do_reconnect_nudge(hass: HomeAssistant) -> None:
     assert coordinator.data == _CX_STATUS
 
 
+async def test_do_reconnect_nudge_defers_unavailable_on_first_failure(hass: HomeAssistant) -> None:
+    """A single failed nudge reconnect keeps cached status visible."""
+    coordinator = _make_coordinator(hass, model="CX7550", client=AsyncMock())
+    coordinator.async_set_updated_data(_CX_STATUS)
+    coordinator.last_update_success = True
+
+    with (
+        patch.object(coordinator, "_async_stop_observer", new=AsyncMock()),
+        patch.object(coordinator, "_async_refresh_via_nudge", side_effect=TimeoutError()),
+        patch.object(coordinator, "_schedule_reconnect_retry") as retry,
+        patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
+    ):
+        await coordinator._do_reconnect()
+
+    mark_unavailable.assert_not_called()
+    assert coordinator.last_update_success
+    assert coordinator._consecutive_reconnect_failures == 1
+    retry.assert_called_once()
+
+
+async def test_do_reconnect_nudge_marks_unavailable_after_second_failure(hass: HomeAssistant) -> None:
+    """Two nudge reconnect failures in a row still mark the device unavailable."""
+    coordinator = _make_coordinator(hass, model="CX7550", client=AsyncMock())
+    coordinator.async_set_updated_data(_CX_STATUS)
+    coordinator._consecutive_reconnect_failures = 1
+
+    with (
+        patch.object(coordinator, "_async_stop_observer", new=AsyncMock()),
+        patch.object(coordinator, "_async_refresh_via_nudge", side_effect=TimeoutError()),
+        patch.object(coordinator, "_schedule_reconnect_retry"),
+        patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
+    ):
+        await coordinator._do_reconnect()
+
+    mark_unavailable.assert_called_once_with("reconnect failed")
+
+
 async def test_do_reconnect_times_out_instead_of_hanging(hass: HomeAssistant) -> None:
     """Test a device that accepts a status read and never answers still fails the reconnect.
 
