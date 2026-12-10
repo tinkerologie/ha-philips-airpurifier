@@ -60,7 +60,10 @@ class PhilipsSwitch(PhilipsAirPurifierEntity, SwitchEntity):  # pyright: ignore[
     @property
     def is_on(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
         """Return if switch is on."""
-        return self._device_status.get(self.kind) != self._off
+        status = self._device_status.get(self.kind)
+        if status is None or self._off is None:
+            return False
+        return int(status) != int(self._off)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the switch."""

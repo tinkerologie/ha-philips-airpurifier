@@ -479,15 +479,25 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 now = loop.time()
                 elapsed = now - self._last_update
                 if elapsed > interval:
-                    self._mark_unavailable("watchdog timeout")
-                    _LOGGER.warning(
-                        "No updates from %s for %d seconds (watchdog interval %d seconds, "
-                        "%d push(es) in this observation session), reconnecting",
-                        self.host,
-                        int(elapsed),
-                        interval,
-                        self._session_pushes,
-                    )
+                    if self._status_nudge_enabled:
+                        _LOGGER.info(
+                            "No updates from %s for %d seconds (nudge watchdog interval %d seconds, "
+                            "%d push(es) in this observation session), reconnecting",
+                            self.host,
+                            int(elapsed),
+                            interval,
+                            self._session_pushes,
+                        )
+                    else:
+                        self._mark_unavailable("watchdog timeout")
+                        _LOGGER.warning(
+                            "No updates from %s for %d seconds (watchdog interval %d seconds, "
+                            "%d push(es) in this observation session), reconnecting",
+                            self.host,
+                            int(elapsed),
+                            interval,
+                            self._session_pushes,
+                        )
                     # Give the reconnect a full interval before checking again.
                     triggered_at = now
                     await self._async_reconnect()
@@ -604,7 +614,11 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._reconnect_delay = min(self._reconnect_delay * 2, RECONNECT_MAX_DELAY)
             self._consecutive_reconnect_failures += 1
             self._last_reconnect_error = {"stage": stage, "type": type(err).__name__}
-            self._mark_unavailable("reconnect failed")
+            # first nudge reconnect miss often transient (CoAP sync after
+            # watchdog); keep last-known state until a second failure in a row.
+            defer_unavailable = self._status_nudge_enabled and self.data and self._consecutive_reconnect_failures < 2
+            if not defer_unavailable:
+                self._mark_unavailable("reconnect failed")
             # A timeout has an empty message, so the type is what identifies it.
             _LOGGER.warning(
                 "Reconnect to %s failed at the %s stage (%s: %s), retrying in %s seconds",

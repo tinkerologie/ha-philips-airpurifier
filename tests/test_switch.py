@@ -53,6 +53,25 @@ async def test_switch_is_off(
     assert state.state == STATE_OFF
 
 
+async def test_switch_is_off_when_status_key_missing(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Missing status value reports off, not on."""
+    entity_registry = er.async_get(hass)
+    entries = er.async_entries_for_config_entry(entity_registry, init_integration.entry_id)
+    child_lock_entry = next(e for e in entries if e.domain == SWITCH_DOMAIN and "child_lock" in e.entity_id)
+
+    coordinator = init_integration.runtime_data
+    coordinator.data.pop("cl", None)
+    coordinator.async_set_updated_data(coordinator.data)
+    await hass.async_block_till_done()
+
+    state = hass.states.get(child_lock_entry.entity_id)
+    assert state is not None
+    assert state.state == STATE_OFF
+
+
 async def test_switch_is_on(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,

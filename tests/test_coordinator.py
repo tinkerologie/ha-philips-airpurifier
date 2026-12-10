@@ -449,6 +449,33 @@ async def test_async_watchdog_uses_longer_interval_for_nudge_devices(hass: HomeA
     reconnect_mock.assert_awaited_once()
 
 
+async def test_async_watchdog_nudge_keeps_availability_on_timeout(hass: HomeAssistant) -> None:
+    """Nudge watchdog reconnects without marking entities unavailable."""
+    coordinator = _make_coordinator(hass, model="CX7550")
+    coordinator._timeout = 1
+    coordinator._last_update = 1
+    coordinator.last_update_success = True
+
+    fake_loop = MagicMock()
+    fake_loop.time.return_value = 1 + NUDGE_WATCHDOG_TIMEOUT + 1
+
+    with (
+        patch(
+            "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
+            side_effect=[None, asyncio.CancelledError],
+        ),
+        patch("custom_components.philips_airpurifier.coordinator.asyncio.get_event_loop", return_value=fake_loop),
+        patch.object(coordinator, "_async_reconnect", new=AsyncMock()) as reconnect_mock,
+        patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
+    ):
+        with pytest.raises(asyncio.CancelledError):
+            await coordinator._async_watchdog()
+
+    reconnect_mock.assert_awaited_once()
+    mark_unavailable.assert_not_called()
+    assert coordinator.last_update_success
+
+
 async def test_async_reconnect_inflight_guard(hass: HomeAssistant) -> None:
     """Test _async_reconnect returns when reconnect task already running."""
     coordinator = _make_coordinator(hass)
@@ -1004,6 +1031,43 @@ async def test_do_reconnect_nudge(hass: HomeAssistant) -> None:
         await coordinator._do_reconnect()
 
     assert coordinator.data == _CX_STATUS
+
+
+async def test_do_reconnect_nudge_defers_unavailable_on_first_failure(hass: HomeAssistant) -> None:
+    """A single failed nudge reconnect keeps cached status visible."""
+    coordinator = _make_coordinator(hass, model="CX7550", client=AsyncMock())
+    coordinator.async_set_updated_data(_CX_STATUS)
+    coordinator.last_update_success = True
+
+    with (
+        patch.object(coordinator, "_async_stop_observer", new=AsyncMock()),
+        patch.object(coordinator, "_async_refresh_via_nudge", side_effect=TimeoutError()),
+        patch.object(coordinator, "_schedule_reconnect_retry") as retry,
+        patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
+    ):
+        await coordinator._do_reconnect()
+
+    mark_unavailable.assert_not_called()
+    assert coordinator.last_update_success
+    assert coordinator._consecutive_reconnect_failures == 1
+    retry.assert_called_once()
+
+
+async def test_do_reconnect_nudge_marks_unavailable_after_second_failure(hass: HomeAssistant) -> None:
+    """Two nudge reconnect failures in a row still mark the device unavailable."""
+    coordinator = _make_coordinator(hass, model="CX7550", client=AsyncMock())
+    coordinator.async_set_updated_data(_CX_STATUS)
+    coordinator._consecutive_reconnect_failures = 1
+
+    with (
+        patch.object(coordinator, "_async_stop_observer", new=AsyncMock()),
+        patch.object(coordinator, "_async_refresh_via_nudge", side_effect=TimeoutError()),
+        patch.object(coordinator, "_schedule_reconnect_retry"),
+        patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
+    ):
+        await coordinator._do_reconnect()
+
+    mark_unavailable.assert_called_once_with("reconnect failed")
 
 
 async def test_do_reconnect_times_out_instead_of_hanging(hass: HomeAssistant) -> None:
@@ -1695,6 +1759,7 @@ async def test_watchdog_expires_one_interval_after_the_last_push(
         patch("custom_components.philips_airpurifier.coordinator.asyncio.sleep", side_effect=fake_sleep),
         patch("custom_components.philips_airpurifier.coordinator.asyncio.get_event_loop", return_value=fake_loop),
         patch.object(coordinator, "_async_reconnect", new=AsyncMock()) as reconnect_mock,
+        patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
         pytest.raises(asyncio.CancelledError),
     ):
         await coordinator._async_watchdog()
@@ -1703,6 +1768,7 @@ async def test_watchdog_expires_one_interval_after_the_last_push(
     # then a full interval before re-checking after the reconnect request.
     assert sleeps == [400, 1, 600]
     reconnect_mock.assert_awaited_once()
+    mark_unavailable.assert_called_once_with("watchdog timeout")
     assert "No updates from" in caplog.text
     assert "watchdog interval 600 seconds, 7 push(es)" in caplog.text
 
