@@ -162,10 +162,10 @@ async def test_user_flow_status_nudge_fallback(
             "custom_components.philips_airpurifier.config_flow.async_fetch_status_with_nudge",
             AsyncMock(return_value=cx7550_status),
         ),
-        # Entry setup for a nudge device also fetches via nudge in the coordinator.
+        # Entry setup for a nudge device also opens a nudge session in the coordinator.
         patch(
-            "custom_components.philips_airpurifier.coordinator.async_fetch_status_with_nudge",
-            AsyncMock(return_value=cx7550_status),
+            "custom_components.philips_airpurifier.coordinator.async_open_client_with_nudge",
+            AsyncMock(return_value=(cx7550_status, AsyncMock())),
         ),
     ):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
@@ -214,7 +214,10 @@ async def test_cx5120_setup_after_status_timeout(
     with (
         patch("custom_components.philips_airpurifier.client.CoAPClient.create", AsyncMock(return_value=client)),
         patch("custom_components.philips_airpurifier.client._NUDGE_REGISTER_DELAY", 0),
-        patch("custom_components.philips_airpurifier.coordinator.async_fetch_status_with_nudge", return_value=status),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.async_open_client_with_nudge",
+            AsyncMock(return_value=(status, client)),
+        ),
     ):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
         result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input={CONF_HOST: TEST_HOST})
@@ -255,10 +258,10 @@ async def test_user_flow_status_nudge_fallback_hu1509(
             "custom_components.philips_airpurifier.config_flow.async_fetch_status_with_nudge",
             AsyncMock(return_value=hu1509_status),
         ),
-        # Entry setup for a nudge device also fetches via nudge in the coordinator.
+        # Entry setup for a nudge device also opens a nudge session in the coordinator.
         patch(
-            "custom_components.philips_airpurifier.coordinator.async_fetch_status_with_nudge",
-            AsyncMock(return_value=hu1509_status),
+            "custom_components.philips_airpurifier.coordinator.async_open_client_with_nudge",
+            AsyncMock(return_value=(hu1509_status, AsyncMock())),
         ),
     ):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})

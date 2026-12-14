@@ -13,7 +13,7 @@ from philips_airctrl import CoAPClient
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .client import async_create_client, async_fetch_status_with_nudge
+from .client import async_create_client, async_fetch_status_with_nudge, async_open_client_with_nudge
 from .const import DEFAULT_MISSED_PACKAGE_COUNT, DOMAIN
 from .device_models import DEVICE_MODELS
 from .model import ApiGeneration, DeviceInformation, DeviceModelConfig
@@ -313,17 +313,16 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_refresh_via_nudge(self) -> None:
         """Fetch via nudge and publish the resulting status to listeners."""
-        # The nudge helper opens its own short-lived client. Single-client
-        # firmware evicts any other connection, so close the coordinator client
-        # first and recreate it afterwards — otherwise the observe stream started
-        # after this would attach to the connection the nudge just evicted.
+        # Single-client firmware evicts any other connection, so retire the
+        # coordinator client first. Keep the nudge session open for observe
+        # instead of opening a second client (that handshake often times out).
         await self._async_close_client(self.client)
-        status = await self._async_nudge_fetch()
-        replacement = await async_create_client(self.host, create_client=CoAPClient.create)
+        nudge = self._build_status_nudge()
+        status, handoff_client = await async_open_client_with_nudge(self.host, nudge, create_client=CoAPClient.create)
         if self._shutting_down:
-            await self._async_close_client(replacement)
+            await self._async_close_client(handoff_client)
             return
-        self.client = replacement
+        self.client = handoff_client
         self._timeout = DEFAULT_TIMEOUT
         self._last_update = asyncio.get_event_loop().time()
         self._mark_available()
@@ -566,9 +565,8 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             if self._status_nudge_enabled:
                 # Re-fetch via nudge before re-establishing the observe stream.
-                # _async_refresh_via_nudge owns the coordinator client here: a
-                # client created now would be evicted by the nudge helper's
-                # temporary connection, so it (re)creates one after the nudge.
+                # _async_refresh_via_nudge keeps the nudge CoAP session as
+                # self.client so observe_status does not need a second sync.
                 stage = "nudge"
                 outage_started = self._outage_started
                 await self._async_refresh_via_nudge()

@@ -15,6 +15,7 @@ from custom_components.philips_airpurifier import client as client_module
 from custom_components.philips_airpurifier.client import (
     async_fetch_device_info,
     async_fetch_status_with_nudge,
+    async_open_client_with_nudge,
 )
 
 _CLIENT = "custom_components.philips_airpurifier.client"
@@ -69,6 +70,45 @@ async def test_async_fetch_device_info_propagates_create_failure() -> None:
         await async_fetch_device_info("1.2.3.4", create_client=create)
 
     create.assert_awaited_once_with("1.2.3.4", sync=False)
+
+
+async def test_async_open_client_with_nudge_handoff_keeps_client_open() -> None:
+    """Handoff returns the same client without shutting it down."""
+    status = {"D01S05": "CX7550/01", "D03102": 1}
+    client = MagicMock()
+    client.observe_status = MagicMock(return_value=_aiter([status]))
+    client.set_control_value = AsyncMock()
+    client.shutdown = AsyncMock()
+
+    with (
+        patch(f"{_CLIENT}.async_create_client", AsyncMock(return_value=client)),
+        patch(f"{_CLIENT}._NUDGE_REGISTER_DELAY", 0),
+    ):
+        returned_status, returned_client = await async_open_client_with_nudge(
+            "1.2.3.4", [("D03105", 0), ("D03105", 115)]
+        )
+
+    assert returned_status == status
+    assert returned_client is client
+    client.shutdown.assert_not_awaited()
+
+
+async def test_async_open_client_with_nudge_timeout_shuts_down() -> None:
+    """A failed nudge closes the client before raising."""
+    client = MagicMock()
+    client.observe_status = MagicMock(side_effect=lambda: _aiter([]))
+    client.set_control_value = AsyncMock()
+    client.shutdown = AsyncMock()
+
+    with (
+        patch(f"{_CLIENT}.async_create_client", AsyncMock(return_value=client)),
+        patch(f"{_CLIENT}._NUDGE_REGISTER_DELAY", 0),
+        patch(f"{_CLIENT}._NUDGE_WAIT_TIMEOUT", 0.01),
+        pytest.raises(TimeoutError, match="no status push from 1.2.3.4"),
+    ):
+        await async_open_client_with_nudge("1.2.3.4", [("D03105", 0)])
+
+    client.shutdown.assert_awaited()
 
 
 async def test_async_fetch_status_with_nudge_success() -> None:

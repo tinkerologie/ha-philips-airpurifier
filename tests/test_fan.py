@@ -364,15 +364,10 @@ def mock_no_fan_coap_client() -> Generator[AsyncMock]:
             "custom_components.philips_airpurifier.coordinator.PhilipsAirPurifierCoordinator._start_observing",
         ),
         # HU1510 uses a status nudge (push-only firmware): the initial refresh
-        # goes through async_fetch_status_with_nudge instead of a direct read,
-        # then recreates the coordinator's own client via async_create_client.
+        # hands off the nudge CoAP session as the coordinator client.
         patch(
-            "custom_components.philips_airpurifier.coordinator.async_fetch_status_with_nudge",
-            AsyncMock(return_value=status),
-        ),
-        patch(
-            "custom_components.philips_airpurifier.coordinator.async_create_client",
-            AsyncMock(return_value=client),
+            "custom_components.philips_airpurifier.coordinator.async_open_client_with_nudge",
+            AsyncMock(return_value=(status, client)),
         ),
     ):
         mock_client_cls.create = AsyncMock(return_value=client)

@@ -770,15 +770,19 @@ _CX_STATUS = {"D01S05": "CX7550/01", "D03102": 1}
 async def test_first_refresh_via_nudge_success(hass: HomeAssistant) -> None:
     """Test the initial refresh for a nudge-only device publishes status."""
     coordinator = _make_coordinator(hass, model="CX7550")
+    handoff_client = AsyncMock()
 
     with (
-        patch(f"{_COORD}.async_create_client", AsyncMock(return_value=AsyncMock())),
-        patch(f"{_COORD}.async_fetch_status_with_nudge", AsyncMock(return_value=_CX_STATUS)),
+        patch(
+            f"{_COORD}.async_open_client_with_nudge",
+            AsyncMock(return_value=(_CX_STATUS, handoff_client)),
+        ),
         patch.object(coordinator, "_start_observing"),
     ):
         await coordinator.async_first_refresh_and_observe()
 
     assert coordinator.data == _CX_STATUS
+    assert coordinator.client is handoff_client
 
 
 @pytest.mark.unit
@@ -787,11 +791,52 @@ async def test_first_refresh_via_nudge_failure(hass: HomeAssistant) -> None:
     coordinator = _make_coordinator(hass, model="CX7550")
 
     with (
-        patch(f"{_COORD}.async_fetch_status_with_nudge", AsyncMock(side_effect=TimeoutError)),
+        patch(f"{_COORD}.async_open_client_with_nudge", AsyncMock(side_effect=TimeoutError)),
         patch.object(coordinator, "_start_observing"),
         pytest.raises(ConfigEntryNotReady),
     ):
         await coordinator.async_first_refresh_and_observe()
+
+
+@pytest.mark.unit
+async def test_refresh_via_nudge_handovers_client_without_second_create(hass: HomeAssistant) -> None:
+    """After a successful nudge, coordinator.client is the handoff client."""
+    coordinator = _make_coordinator(hass, model="CX7550", client=AsyncMock())
+    handoff_client = MagicMock()
+    previous = coordinator.client
+
+    with (
+        patch.object(coordinator, "_async_close_client", new=AsyncMock()) as close_client,
+        patch(
+            f"{_COORD}.async_open_client_with_nudge",
+            AsyncMock(return_value=(_CX_STATUS, handoff_client)),
+        ),
+        patch(f"{_COORD}.async_create_client", AsyncMock()) as create_client,
+    ):
+        await coordinator._async_refresh_via_nudge()
+
+    close_client.assert_awaited_once_with(previous)
+    create_client.assert_not_awaited()
+    assert coordinator.client is handoff_client
+    assert coordinator.data == _CX_STATUS
+
+
+@pytest.mark.unit
+async def test_refresh_via_nudge_timeout_does_not_replace_client(hass: HomeAssistant) -> None:
+    """A nudge timeout does not assign a new client."""
+    stale = AsyncMock()
+    coordinator = _make_coordinator(hass, model="CX7550", client=stale)
+
+    with (
+        patch.object(coordinator, "_async_close_client", new=AsyncMock()),
+        patch(f"{_COORD}.async_open_client_with_nudge", AsyncMock(side_effect=TimeoutError)),
+        patch(f"{_COORD}.async_create_client", AsyncMock()) as create_client,
+        pytest.raises(TimeoutError),
+    ):
+        await coordinator._async_refresh_via_nudge()
+
+    create_client.assert_not_awaited()
+    assert coordinator.client is stale
 
 
 @pytest.mark.unit
@@ -807,10 +852,10 @@ async def test_reconnect_publishes_acknowledged_nudge_restoration(hass: HomeAssi
     temporary.observe_status.return_value = observe()
     temporary.set_control_value = AsyncMock(return_value=True)
     temporary.shutdown = AsyncMock()
-    replacement = AsyncMock()
+    previous = coordinator.client
 
     with (
-        patch(f"{_COORD}.CoAPClient.create", AsyncMock(side_effect=[temporary, replacement])),
+        patch(f"{_COORD}.CoAPClient.create", AsyncMock(return_value=temporary)),
         patch("custom_components.philips_airpurifier.client._NUDGE_REGISTER_DELAY", 0),
         patch.object(coordinator, "_start_observing"),
     ):
@@ -819,8 +864,9 @@ async def test_reconnect_publishes_acknowledged_nudge_restoration(hass: HomeAssi
     assert coordinator.data == {**_CX_STATUS, "D03105": 115}
     assert coordinator.nudge_resting_values == {}
     assert transient["D03105"] == 0
-    assert coordinator.client is replacement
-    temporary.shutdown.assert_awaited_once()
+    assert coordinator.client is temporary
+    previous.shutdown.assert_awaited()
+    temporary.shutdown.assert_not_awaited()
 
 
 @pytest.mark.unit
@@ -1022,14 +1068,20 @@ def test_build_status_nudge_hu1509_restores_last_known_value(hass: HomeAssistant
 async def test_do_reconnect_nudge(hass: HomeAssistant) -> None:
     """Test reconnect for a nudge-only device re-fetches via nudge."""
     coordinator = _make_coordinator(hass, model="CX7550", client=AsyncMock())
+    handoff_client = AsyncMock()
 
     with (
-        patch(f"{_COORD}.async_create_client", AsyncMock(return_value=AsyncMock())),
-        patch(f"{_COORD}.async_fetch_status_with_nudge", AsyncMock(return_value=_CX_STATUS)),
+        patch(
+            f"{_COORD}.async_open_client_with_nudge",
+            AsyncMock(return_value=(_CX_STATUS, handoff_client)),
+        ),
+        patch(f"{_COORD}.async_create_client", AsyncMock()) as create_client,
         patch.object(coordinator, "_start_observing"),
     ):
         await coordinator._do_reconnect()
 
+    create_client.assert_not_awaited()
+    assert coordinator.client is handoff_client
     assert coordinator.data == _CX_STATUS
 
 
@@ -1417,13 +1469,26 @@ async def test_replacement_client_closed_when_shutdown_wins(hass: HomeAssistant,
     coordinator = _make_coordinator(hass, model=model)
     replacement = AsyncMock()
 
-    async def create(*args, **kwargs):
-        coordinator._shutting_down = True
-        return replacement
+    if model == "CX7550":
+
+        async def open_nudge(*_args, **_kwargs):
+            coordinator._shutting_down = True
+            return (_CX_STATUS, replacement)
+
+        patch_target = f"{_COORD}.async_open_client_with_nudge"
+        patch_factory = patch(patch_target, side_effect=open_nudge)
+    else:
+
+        async def create(*_args, **_kwargs):
+            coordinator._shutting_down = True
+            return replacement
+
+        patch_factory = patch(f"{_COORD}.async_create_client", side_effect=create)
 
     with (
-        patch("custom_components.philips_airpurifier.coordinator.async_create_client", side_effect=create),
+        patch_factory,
         patch.object(coordinator, "_async_nudge_fetch", return_value={"pwr": "1"}),
+        patch.object(coordinator, "_start_observing"),
     ):
         await coordinator._do_reconnect()
     replacement.shutdown.assert_awaited_once()
