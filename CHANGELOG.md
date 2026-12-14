@@ -20,6 +20,9 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 - Switches (including the beep control) now read as off when their status key is
   missing from a partial status response, matching the light entity and preventing
   Matter from turning the beep back on after a nudge reconnect.
+- After a successful push-only status nudge, reconnect no longer opens a second
+  CoAP client whose sync handshake can time out and discard the received
+  status; the nudge session is reused for observation instead.
 
 ## [2026.11.2] - 2026-11-23
 
