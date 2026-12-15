@@ -14,7 +14,7 @@ from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .client import async_create_client, async_fetch_status_with_nudge, async_open_client_with_nudge
-from .const import DEFAULT_MISSED_PACKAGE_COUNT, DOMAIN
+from .const import CONF_STATUS, DEFAULT_MISSED_PACKAGE_COUNT, DOMAIN
 from .device_models import DEVICE_MODELS
 from .model import ApiGeneration, DeviceInformation, DeviceModelConfig
 
@@ -107,6 +107,12 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._timeout: int = DEFAULT_TIMEOUT
         self._watchdog_task: asyncio.Task[None] | None = None
         self._last_update: float = 0.0
+        # Event-loop time of the last status the device itself sent; a completed
+        # sync also advances _last_update, so this is what tells data apart.
+        self._last_push: float | None = None
+        # Set while the data is the stored status from setup, so a sync-only
+        # reconnect does not present it as live.
+        self._awaiting_first_push = False
         self._reconnect_delay: int = RECONNECT_INITIAL_DELAY
         # Event-loop time at which the current reconnect task started, so a
         # wedged reconnect can be told from a slow one. None when idle.
@@ -147,6 +153,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.last_update_success = True
             self.async_update_listeners()
         self._device_available = True
+        self._awaiting_first_push = False
         self._outage_started = None
 
     def _update_failed_error(self) -> UpdateFailed:
@@ -324,7 +331,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         self.client = handoff_client
         self._timeout = DEFAULT_TIMEOUT
-        self._last_update = asyncio.get_event_loop().time()
+        self._last_update = self._last_push = asyncio.get_event_loop().time()
         self._mark_available()
         self.async_set_updated_data(status)
 
@@ -347,6 +354,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # avoid registering a redundant observation (philips-airctrl >= 1.1.0).
             status, timeout = await asyncio.wait_for(self.client.get_status(observe=False), timeout=COAP_CALL_TIMEOUT)
             self._timeout = timeout
+            self._last_push = asyncio.get_event_loop().time()
             self._mark_available()
             return status
         except Exception as err:
@@ -433,7 +441,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             self.host,
                             now - self._session_started,
                         )
-                self._last_update = now
+                self._last_update = self._last_push = now
                 self._mark_available()
                 self._record_nudge_resting_values(status)
                 self.async_set_updated_data(status)
@@ -478,25 +486,14 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 now = loop.time()
                 elapsed = now - self._last_update
                 if elapsed > interval:
-                    if self._status_nudge_enabled:
-                        _LOGGER.info(
-                            "No updates from %s for %d seconds (nudge watchdog interval %d seconds, "
-                            "%d push(es) in this observation session), reconnecting",
-                            self.host,
-                            int(elapsed),
-                            interval,
-                            self._session_pushes,
-                        )
-                    else:
-                        self._mark_unavailable("watchdog timeout")
-                        _LOGGER.warning(
-                            "No updates from %s for %d seconds (watchdog interval %d seconds, "
-                            "%d push(es) in this observation session), reconnecting",
-                            self.host,
-                            int(elapsed),
-                            interval,
-                            self._session_pushes,
-                        )
+                    _LOGGER.info(
+                        "No updates from %s for %d seconds (watchdog interval %d seconds, "
+                        "%d push(es) in this observation session), reconnecting",
+                        self.host,
+                        int(elapsed),
+                        interval,
+                        self._session_pushes,
+                    )
                     # Give the reconnect a full interval before checking again.
                     triggered_at = now
                     await self._async_reconnect()
@@ -578,18 +575,17 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     await self._async_close_client(replacement)
                     return
                 self.client = replacement
-                # One-shot read before re-establishing the observe stream.
-                stage = "status"
-                status, timeout = await asyncio.wait_for(
-                    self.client.get_status(observe=False), timeout=COAP_CALL_TIMEOUT
-                )
-                self._timeout = timeout
+                # Push-only firmware answers a status read only when it pushes,
+                # but always answers the sync handshake, so a completed sync is
+                # the proof that the device is reachable.
                 self._last_update = loop.time()
                 outage_started = self._outage_started
-                self._mark_available()
-                self.async_set_updated_data(status)
+                if not self._awaiting_first_push:
+                    self._mark_available()
             self._reconnect_delay = RECONNECT_INITIAL_DELAY
-            if outage_started is None:
+            if self._awaiting_first_push:
+                _LOGGER.info("Reconnected to %s, waiting for its first push", self.host)
+            elif outage_started is None:
                 _LOGGER.info("Reconnected to %s after %d attempt(s)", self.host, self._reconnect_attempts)
             else:
                 _LOGGER.info(
@@ -604,10 +600,6 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except asyncio.CancelledError:
             raise
         except Exception as err:
-            if stage == "status":
-                # Release the client whose status read failed instead of
-                # keeping it open through the backoff delay.
-                await self._async_close_client(self.client)
             retry_delay = self._reconnect_delay
             self._reconnect_delay = min(self._reconnect_delay * 2, RECONNECT_MAX_DELAY)
             self._consecutive_reconnect_failures += 1
@@ -640,6 +632,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {
             "available": self.last_update_success,
             "seconds_since_last_update": age(self._last_update),
+            "seconds_since_last_push": age(self._last_push),
             "watchdog_enabled": self._update_watchdog_enabled,
             "watchdog_interval": self._watchdog_interval(),
             "observer_running": self._observe_task is not None and not self._observe_task.done(),
@@ -681,18 +674,31 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._start_observing()
             return
 
+        stored_status = self.config_entry.data.get(CONF_STATUS) if self.config_entry is not None else None
         try:
             # One-shot initial read; continuous updates come from the observe
             # stream started below, so don't register a second observation here.
             status, timeout = await asyncio.wait_for(self.client.get_status(observe=False), timeout=COAP_CALL_TIMEOUT)
             self._timeout = timeout
+            self._last_push = asyncio.get_event_loop().time()
             self._mark_available()
             self.async_set_updated_data(status)
             _LOGGER.debug("First refresh completed for %s", self.host)
         except Exception as err:
+            # The client was created, so the sync handshake succeeded: a silent
+            # status read is push-only firmware, not an unreachable device.
+            if not (isinstance(err, TimeoutError) and stored_status):
+                self.last_update_success = False
+                self._device_available = False
+                raise self._not_ready_error() from err
+            # Entities need data to be created, but stored values are not the
+            # device's current state, so they stay unavailable until it pushes.
+            _LOGGER.info("Status read of %s timed out, waiting for its first push", self.host)
+            self.async_set_updated_data(stored_status)
             self.last_update_success = False
             self._device_available = False
-            raise self._not_ready_error() from err
+            self._awaiting_first_push = True
+            self._outage_started = asyncio.get_event_loop().time()
 
         self._last_update = asyncio.get_event_loop().time()
         self._start_observing()

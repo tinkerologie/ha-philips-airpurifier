@@ -453,6 +453,10 @@ async def async_check_integration_health(
     else:
         async_delete_issue(hass, connectivity_id)
 
+    # Stored or outage-era data is not the device's current filter state.
+    if not coordinator.last_update_success:
+        return
+
     # Check for filter replacement needs
     status = coordinator.data or {}
     filter_warning_needed = False

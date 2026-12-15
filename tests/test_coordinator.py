@@ -12,7 +12,7 @@ from aiocoap import Context
 from philips_airctrl import CoAPClient
 import pytest
 
-from custom_components.philips_airpurifier.const import DEFAULT_MISSED_PACKAGE_COUNT, DOMAIN
+from custom_components.philips_airpurifier.const import CONF_STATUS, DEFAULT_MISSED_PACKAGE_COUNT, DOMAIN
 from custom_components.philips_airpurifier.coordinator import (
     NUDGE_WATCHDOG_TIMEOUT,
     RECONNECT_INITIAL_DELAY,
@@ -217,6 +217,7 @@ def _make_coordinator(
     client: CoAPClient | AsyncMock | None = None,
     update_watchdog_enabled: bool = True,
     missed_package_count: int = DEFAULT_MISSED_PACKAGE_COUNT,
+    stored_status: dict[str, str] | None = None,
 ) -> PhilipsAirPurifierCoordinator:
     """Create a coordinator instance for unit-path testing."""
     device_info = DeviceInformation(
@@ -232,6 +233,9 @@ def _make_coordinator(
         device_info,
         update_watchdog_enabled=update_watchdog_enabled,
         missed_package_count_override=missed_package_count,
+        config_entry=(
+            MockConfigEntry(domain=DOMAIN, data={CONF_STATUS: stored_status}) if stored_status is not None else None
+        ),
     )
 
 
@@ -370,6 +374,37 @@ async def test_async_watchdog_triggers_reconnect_when_elapsed(hass: HomeAssistan
             await coordinator._async_watchdog()
 
     reconnect_mock.assert_awaited_once()
+    # Silence alone is not an outage: the reconnect's sync decides availability.
+    assert coordinator.last_update_success
+
+
+async def test_silent_device_goes_unavailable_when_the_watchdog_reconnect_fails(hass: HomeAssistant) -> None:
+    """Test the watchdog leaves availability to the reconnect, which marks a dead device unavailable."""
+    coordinator = _make_coordinator(hass)
+    coordinator._timeout = 1
+    coordinator._last_update = 1
+
+    fake_loop = MagicMock()
+    fake_loop.time.return_value = 10
+
+    with (
+        patch(
+            "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
+            side_effect=[None, asyncio.CancelledError],
+        ),
+        patch("custom_components.philips_airpurifier.coordinator.asyncio.get_event_loop", return_value=fake_loop),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.CoAPClient.create",
+            new=AsyncMock(side_effect=TimeoutError),
+        ),
+        patch.object(coordinator, "_schedule_reconnect_retry"),
+    ):
+        with pytest.raises(asyncio.CancelledError):
+            await coordinator._async_watchdog()
+        assert coordinator.last_update_success
+        await coordinator._reconnect_task
+
+    assert not coordinator.last_update_success
 
 
 async def test_async_watchdog_no_reconnect_when_recent(hass: HomeAssistant) -> None:
@@ -489,20 +524,17 @@ async def test_async_reconnect_inflight_guard(hass: HomeAssistant) -> None:
     create_task.assert_not_called()
 
 
-async def test_do_reconnect_handles_status_fetch_failure(hass: HomeAssistant) -> None:
-    """Test reconnect failure marks unavailable and schedules exponential retry."""
+async def test_do_reconnect_handles_sync_failure(hass: HomeAssistant) -> None:
+    """Test a failed sync marks unavailable and schedules exponential retry."""
     old_client = AsyncMock()
     old_client.shutdown = AsyncMock()
     coordinator = _make_coordinator(hass, client=old_client)
-
-    new_client = AsyncMock()
-    new_client.get_status.side_effect = RuntimeError("status failed")
     coordinator._reconnect_delay = 5
 
     with (
         patch(
             "custom_components.philips_airpurifier.coordinator.CoAPClient.create",
-            new=AsyncMock(return_value=new_client),
+            new=AsyncMock(side_effect=TimeoutError),
         ),
         patch.object(coordinator, "_schedule_reconnect_retry") as schedule_retry,
     ):
@@ -510,6 +542,7 @@ async def test_do_reconnect_handles_status_fetch_failure(hass: HomeAssistant) ->
 
     schedule_retry.assert_called_once_with(5)
     assert coordinator._reconnect_delay == 10
+    assert not coordinator.last_update_success
 
 
 async def test_do_reconnect_success_resets_backoff(hass: HomeAssistant) -> None:
@@ -578,14 +611,72 @@ async def test_do_reconnect_cancelled_propagates(hass: HomeAssistant) -> None:
         await coordinator._do_reconnect()
 
 
-async def test_first_refresh_and_observe_raises_not_ready(hass: HomeAssistant) -> None:
-    """Test initial refresh failure raises ConfigEntryNotReady."""
+@pytest.mark.parametrize(
+    ("error", "stored_status"),
+    [
+        (RuntimeError("offline"), None),
+        (RuntimeError("offline"), {"pwr": "1"}),
+        (TimeoutError(), None),
+    ],
+)
+async def test_first_refresh_and_observe_raises_not_ready(
+    hass: HomeAssistant, error: Exception, stored_status: dict[str, str] | None
+) -> None:
+    """Test initial refresh failure raises ConfigEntryNotReady without a usable stored status."""
     client = AsyncMock()
-    client.get_status.side_effect = RuntimeError("offline")
-    coordinator = _make_coordinator(hass, client=client)
+    client.get_status.side_effect = error
+    coordinator = _make_coordinator(hass, client=client, stored_status=stored_status)
 
     with pytest.raises(ConfigEntryNotReady):
         await coordinator.async_first_refresh_and_observe()
+
+    assert not coordinator.last_update_success
+
+
+async def test_first_refresh_timeout_waits_unavailable_for_the_first_push(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Test a silent first status read seeds the stored status but stays unavailable until a push.
+
+    A sync-only reconnect in between must not present the stored values as live.
+    """
+
+    async def stream():
+        yield {"pwr": "0"}
+
+    caplog.set_level(logging.INFO)
+    client = AsyncMock()
+    client.get_status.side_effect = TimeoutError
+    coordinator = _make_coordinator(hass, client=client, stored_status={"pwr": "1"})
+
+    with patch.object(coordinator, "_start_observing") as start_observing:
+        await coordinator.async_first_refresh_and_observe()
+
+    assert coordinator.data == {"pwr": "1"}
+    assert not coordinator.last_update_success
+    assert coordinator.connection_diagnostics()["seconds_since_last_push"] is None
+    start_observing.assert_called_once()
+
+    replacement = MagicMock()
+    replacement.observe_status = MagicMock(return_value=stream())
+    with (
+        patch(
+            "custom_components.philips_airpurifier.coordinator.CoAPClient.create",
+            new=AsyncMock(return_value=replacement),
+        ),
+        patch.object(coordinator, "_start_observing"),
+    ):
+        await coordinator._do_reconnect()
+
+    assert not coordinator.last_update_success
+    assert "waiting for its first push" in caplog.text
+
+    with patch.object(hass, "async_create_background_task", side_effect=_discard_task):
+        await coordinator._async_observe_status()
+
+    assert coordinator.data == {"pwr": "0"}
+    assert coordinator.last_update_success
+    assert coordinator.connection_diagnostics()["seconds_since_last_push"] is not None
 
 
 async def test_shutdown_suppresses_client_shutdown_exception(hass: HomeAssistant) -> None:
@@ -708,15 +799,19 @@ async def test_async_reconnect_done_task_creates_new_task(hass: HomeAssistant) -
     create_task.assert_called_once()
 
 
-async def test_do_reconnect_success_updates_data_and_timeout(hass: HomeAssistant) -> None:
-    """Test reconnect success path updates coordinator state and restarts observe."""
+async def test_do_reconnect_observes_after_sync_without_a_status_read(hass: HomeAssistant) -> None:
+    """Test a completed sync marks the device available and goes straight to observing.
+
+    Push-only firmware answers a status read only when it pushes, so a status
+    read here would fail the reconnect of a device that answered the sync.
+    """
     old_client = AsyncMock()
     old_client.shutdown = AsyncMock()
     coordinator = _make_coordinator(hass, client=old_client)
+    coordinator.async_set_updated_data({"pwr": "1"})
+    coordinator._mark_unavailable("watchdog timeout")
 
-    new_status = {"pwr": "1", "pm25": 5}
     new_client = AsyncMock()
-    new_client.get_status = AsyncMock(return_value=(new_status, 45))
 
     with (
         patch(
@@ -727,8 +822,10 @@ async def test_do_reconnect_success_updates_data_and_timeout(hass: HomeAssistant
     ):
         await coordinator._do_reconnect()
 
-    assert coordinator.data == new_status
-    assert coordinator._timeout == 45
+    new_client.get_status.assert_not_called()
+    assert coordinator.client is new_client
+    assert coordinator.data == {"pwr": "1"}
+    assert coordinator.last_update_success
     start_observing.assert_called_once()
 
 
@@ -1174,42 +1271,6 @@ async def test_do_reconnect_nudge_marks_unavailable_after_second_failure(hass: H
     mark_unavailable.assert_called_once_with("reconnect failed")
 
 
-async def test_do_reconnect_times_out_instead_of_hanging(hass: HomeAssistant) -> None:
-    """Test a device that accepts a status read and never answers still fails the reconnect.
-
-    `get_status` has no internal timeout, so without a bound here the await never
-    returns: `_do_reconnect` reaches neither its success nor its failure branch,
-    and the task stays not-done for ever. `_async_reconnect`'s duplicate guard
-    then makes every later attempt a no-op, so the watchdog keeps firing into a
-    function that returns immediately and nothing is ever logged.
-    """
-    coordinator = _make_coordinator(hass, client=AsyncMock())
-
-    async def _never(*_args, **_kwargs):
-        await asyncio.sleep(3600)
-
-    silent_client = MagicMock()
-    silent_client.get_status = _never
-    silent_client.shutdown = AsyncMock()
-
-    with (
-        patch(
-            "custom_components.philips_airpurifier.coordinator.async_create_client",
-            new=AsyncMock(return_value=silent_client),
-        ),
-        patch("custom_components.philips_airpurifier.coordinator.COAP_CALL_TIMEOUT", 0.05),
-        patch.object(coordinator, "_schedule_reconnect_retry") as retry,
-        patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
-        patch.object(coordinator, "_start_observing") as start_observing,
-    ):
-        await asyncio.wait_for(coordinator._do_reconnect(), timeout=5)
-
-    retry.assert_called_once_with(RECONNECT_INITIAL_DELAY)
-    mark_unavailable.assert_called_once_with("reconnect failed")
-    start_observing.assert_not_called()
-    assert coordinator._reconnect_delay > RECONNECT_INITIAL_DELAY
-
-
 async def test_do_reconnect_survives_a_hanging_shutdown(hass: HomeAssistant) -> None:
     """Test a client whose shutdown() never returns does not block the reconnect.
 
@@ -1555,43 +1616,25 @@ def _discard_task(coro, *_args, **_kwargs):
     return MagicMock()
 
 
-@pytest.mark.parametrize(
-    ("create", "status", "stage"),
-    [
-        (AsyncMock(side_effect=TimeoutError), None, "create"),
-        (None, RuntimeError(f"no answer from {TEST_HOST}"), "status"),
-    ],
-)
 async def test_reconnect_failure_reports_stage_and_type(
     hass: HomeAssistant,
     caplog: pytest.LogCaptureFixture,
-    create: AsyncMock | None,
-    status: Exception | None,
-    stage: str,
 ) -> None:
     """A failed reconnect logs which stage failed and the exception type."""
     coordinator = _make_coordinator(hass, client=AsyncMock())
-    new_client = AsyncMock()
-    new_client.get_status.side_effect = status
 
     with (
         patch(
             "custom_components.philips_airpurifier.coordinator.CoAPClient.create",
-            new=create or AsyncMock(return_value=new_client),
+            new=AsyncMock(side_effect=TimeoutError),
         ),
         patch.object(coordinator, "_schedule_reconnect_retry"),
     ):
         await coordinator._do_reconnect()
 
-    error_type = "TimeoutError" if stage == "create" else "RuntimeError"
-    assert f"failed at the {stage} stage ({error_type}" in caplog.text
-    error = coordinator.connection_diagnostics()["last_reconnect_error"]
-    assert error["stage"] == stage
-    assert error == {"stage": stage, "type": error_type}
+    assert "failed at the create stage (TimeoutError" in caplog.text
+    assert coordinator.connection_diagnostics()["last_reconnect_error"] == {"stage": "create", "type": "TimeoutError"}
     assert coordinator._consecutive_reconnect_failures == 1
-    if stage == "status":
-        # The client whose status read failed is released before the backoff.
-        new_client.shutdown.assert_awaited_once()
 
 
 async def test_reconnect_success_logs_attempts_and_outage(
