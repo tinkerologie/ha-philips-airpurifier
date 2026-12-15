@@ -870,6 +870,58 @@ async def test_reconnect_publishes_acknowledged_nudge_restoration(hass: HomeAssi
 
 
 @pytest.mark.unit
+async def test_later_push_updates_the_handed_off_client(hass: HomeAssistant) -> None:
+    """A push after the nudge observe ends updates data on the same client.
+
+    The nudge helper's observe generator returns after the first push, which
+    cancels that registration. The coordinator has to observe again on the
+    handed-off client. A second CoAP client is not created.
+    """
+    coordinator = _make_coordinator(hass, model="CX7550", update_watchdog_enabled=False)
+    later = {**_CX_STATUS, "D03102": 2}
+    held = asyncio.Event()
+    observations: list[dict[str, int | None]] = []
+
+    async def nudge_push() -> AsyncIterator[dict[str, str | int]]:
+        yield {**_CX_STATUS, "D03105": 0}
+
+    async def later_pushes() -> AsyncIterator[dict[str, str | int]]:
+        yield later
+        await held.wait()
+
+    def observe_status(*_args: object, renew_interval: int | None = None) -> AsyncIterator[dict[str, str | int]]:
+        observations.append({"renew_interval": renew_interval})
+        if len(observations) == 1:
+            return nudge_push()
+        return later_pushes()
+
+    client = MagicMock()
+    client.observe_status.side_effect = observe_status
+    client.set_control_value = AsyncMock(return_value=True)
+    client.shutdown = AsyncMock()
+
+    with (
+        patch(f"{_COORD}.CoAPClient.create", AsyncMock(return_value=client)) as create_client,
+        patch("custom_components.philips_airpurifier.client._NUDGE_REGISTER_DELAY", 0),
+    ):
+        await coordinator._do_reconnect()
+        await hass.async_block_till_done()
+
+    try:
+        create_client.assert_awaited_once()
+        assert coordinator.client is client
+        assert coordinator.data == later
+        assert observations == [
+            {"renew_interval": None},
+            {"renew_interval": NUDGE_WATCHDOG_TIMEOUT},
+        ]
+        client.shutdown.assert_not_awaited()
+    finally:
+        held.set()
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("initial_refresh", [True, False], ids=["setup", "reconnect"])
 async def test_stalled_nudge_writes_fail_setup_or_back_off_reconnect(
     hass: HomeAssistant, initial_refresh: bool
