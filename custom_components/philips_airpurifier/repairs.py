@@ -454,52 +454,50 @@ async def async_check_integration_health(
         async_delete_issue(hass, connectivity_id)
 
     # Stored or outage-era data is not the device's current filter state.
-    if not coordinator.last_update_success:
-        return
+    if coordinator.last_update_success:
+        # Check for filter replacement needs
+        status = coordinator.data or {}
+        filter_warning_needed = False
 
-    # Check for filter replacement needs
-    status = coordinator.data or {}
-    filter_warning_needed = False
+        # Check various filter types
+        filter_keys = [
+            ("fltsts0", "flttotal0"),  # Pre-filter
+            ("fltsts1", "flttotal1"),  # HEPA filter
+            ("fltsts2", "flttotal2"),  # Active carbon filter
+            ("D05-14", "D05-08"),  # NanoProtect filter
+        ]
 
-    # Check various filter types
-    filter_keys = [
-        ("fltsts0", "flttotal0"),  # Pre-filter
-        ("fltsts1", "flttotal1"),  # HEPA filter
-        ("fltsts2", "flttotal2"),  # Active carbon filter
-        ("D05-14", "D05-08"),  # NanoProtect filter
-    ]
+        for status_key, total_key in filter_keys:
+            if status_key in status and total_key in status:
+                remaining = status[status_key]
+                total = status[total_key]
+                if total > 0:
+                    percentage = (remaining / total) * 100
+                    if percentage <= 15:  # Less than 15% remaining
+                        filter_warning_needed = True
+                        break
 
-    for status_key, total_key in filter_keys:
-        if status_key in status and total_key in status:
-            remaining = status[status_key]
-            total = status[total_key]
-            if total > 0:
-                percentage = (remaining / total) * 100
-                if percentage <= 15:  # Less than 15% remaining
-                    filter_warning_needed = True
-                    break
+        acknowledged = bool(entry and entry.options.get(OPT_FILTER_WARNING_ACK, False))
 
-    acknowledged = bool(entry and entry.options.get(OPT_FILTER_WARNING_ACK, False))
-
-    if filter_warning_needed:
-        # Only (re)create the issue if the user has not already acknowledged it,
-        # otherwise it would reappear on the next coordinator update.
-        if not acknowledged:
-            async_create_issue(
-                hass,
-                filter_id,
-                _FILTER_ISSUE,
-                severity=ir.IssueSeverity.WARNING,
-                config_entry_id=entry_id,
-                data=issue_data,
-            )
-    else:
-        async_delete_issue(hass, filter_id)
-        # Filters are healthy again (e.g. replaced): clear the acknowledgment so
-        # a future low-filter condition surfaces a fresh warning.
-        if acknowledged and entry is not None:
-            options = {k: v for k, v in entry.options.items() if k != OPT_FILTER_WARNING_ACK}
-            hass.config_entries.async_update_entry(entry, options=options)
+        if filter_warning_needed:
+            # Only (re)create the issue if the user has not already acknowledged it,
+            # otherwise it would reappear on the next coordinator update.
+            if not acknowledged:
+                async_create_issue(
+                    hass,
+                    filter_id,
+                    _FILTER_ISSUE,
+                    severity=ir.IssueSeverity.WARNING,
+                    config_entry_id=entry_id,
+                    data=issue_data,
+                )
+        else:
+            async_delete_issue(hass, filter_id)
+            # Filters are healthy again (e.g. replaced): clear the acknowledgment so
+            # a future low-filter condition surfaces a fresh warning.
+            if acknowledged and entry is not None:
+                options = {k: v for k, v in entry.options.items() if k != OPT_FILTER_WARNING_ACK}
+                hass.config_entries.async_update_entry(entry, options=options)
 
     # Check for entity registry issues
     entity_registry = er.async_get(hass)
