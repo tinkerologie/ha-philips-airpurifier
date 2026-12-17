@@ -48,13 +48,33 @@ from .helpers import extract_model, extract_name
 _LOGGER = logging.getLogger(__name__)
 
 
-def host_valid(host: str) -> bool:
-    """Return True if hostname or IP address is valid."""
+def _is_ip_address(host: str) -> bool:
+    """Return True if host is an IPv4 or IPv6 literal, False for DNS hostnames."""
     try:
         ipaddress.ip_address(host)
-        return True
     except ValueError:
-        pass
+        return False
+    return True
+
+
+def _is_locally_administered_mac(mac: str) -> bool:
+    """Return True if the MAC has the IEEE 802 locally administered bit set.
+
+    Wi-Fi repeaters, mesh bridges, and proxy-ARP gateways frequently present
+    locally administered MACs (bit 1 of the first octet set) that can be shared
+    across unrelated devices, making them unsafe as device identities (#230).
+    """
+    try:
+        first_octet = int(format_mac(mac).split(":", 1)[0], 16)
+    except ValueError:
+        return False
+    return bool(first_octet & 0x02)
+
+
+def host_valid(host: str) -> bool:
+    """Return True if hostname or IP address is valid."""
+    if _is_ip_address(host):
+        return True
     disallowed = re.compile(r"[^a-zA-Z\d\-]")
     return all(x and not disallowed.search(x) for x in host.split("."))
 
@@ -157,18 +177,59 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return entry
         return None
 
-    def _async_update_existing_entry(self, entry: PhilipsAirPurifierConfigEntry) -> None:
-        """Update host and MAC of an existing entry from discovery info."""
-        updates: dict[str, Any] = {CONF_HOST: self._host}
+    async def _async_verify_candidate_host(
+        self,
+        host: str,
+        expected_device_id: str | None,
+    ) -> bool:
+        """Verify that a candidate IP responds as the expected Philips device.
+
+        Uses the plaintext ``sys/dev/info`` resource (no encrypted sync
+        handshake) so push-only firmware is supported and the existing entry's
+        active CoAP session on the old IP is never disturbed (issue #230).
+        """
+        try:
+            info = await async_fetch_device_info(host)
+        except Exception as ex:  # noqa: BLE001 - candidate probe may fail with any network/CoAP error
+            _LOGGER.debug(
+                "Ignoring DHCP IP update candidate %s; device info probe failed: %s",
+                host,
+                ex,
+            )
+            return False
+
+        detected_device_id = info.get(PhilipsApi.DEVICE_ID) or info.get(CONF_DEVICE_ID)
+        if not expected_device_id or detected_device_id != expected_device_id:
+            _LOGGER.debug(
+                "Ignoring DHCP IP update candidate %s; device_id %s does not match expected %s",
+                host,
+                detected_device_id,
+                expected_device_id,
+            )
+            return False
+        return True
+
+    def _build_discovery_updates(
+        self,
+        entry: config_entries.ConfigEntry | None,
+    ) -> dict[str, Any]:
+        """Build DNS-preserving host/MAC updates for an existing entry."""
+        updates: dict[str, Any] = {}
+        if entry is None or _is_ip_address(str(entry.data.get(CONF_HOST, ""))):
+            updates[CONF_HOST] = self._host
         if self._mac:
             updates[CONF_MAC] = self._mac
-        if all(entry.data.get(key) == value for key, value in updates.items()):
+        return updates
+
+    def _async_update_existing_entry(self, entry: PhilipsAirPurifierConfigEntry) -> None:
+        """Update host and MAC of an existing entry from discovery info."""
+        updates = self._build_discovery_updates(entry)
+        if not updates or all(entry.data.get(key) == value for key, value in updates.items()):
             return
         _LOGGER.debug(
-            "Updating entry %s with host %s and mac %s",
+            "Updating entry %s with %s",
             entry.entry_id,
-            self._host,
-            self._mac,
+            updates,
         )
         self.hass.config_entries.async_update_entry(entry, data={**entry.data, **updates})
         self.hass.config_entries.async_schedule_reload(entry.entry_id)
@@ -178,18 +239,29 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         _LOGGER.debug("async_step_dhcp: called, found: %s", discovery_info)
 
         self._host = discovery_info.ip
-        # Capture the MAC so the device is registered with a network-MAC
-        # connection, enabling DHCP re-discovery after an IP change (issue #8).
+        # Capture universally administered MACs so the device is registered with
+        # a network-MAC connection, enabling DHCP re-discovery after an IP change
+        # (issue #8). Ignore locally administered MACs (repeater/proxy-ARP) that
+        # can be shared across unrelated devices (issue #230).
         if discovery_info.macaddress:
-            self._mac = format_mac(discovery_info.macaddress)
+            formatted_mac = format_mac(discovery_info.macaddress)
+            if not _is_locally_administered_mac(formatted_mac):
+                self._mac = formatted_mac
         _LOGGER.debug("trying to configure host: %s (mac: %s)", self._host, self._mac)
 
         # Match the discovery against existing entries by MAC (stable across
-        # IP changes) or host before opening a CoAP connection. The purifiers
-        # only serve a single CoAP client, so probing an already configured
-        # device can disrupt its active connection, and a device that just
-        # changed IP may not answer in time at all (issue #8).
+        # IP changes) or host before opening a full CoAP status probe.
         if (entry := self._async_find_matching_entry()) is not None:
+            entry_host = str(entry.data.get(CONF_HOST, ""))
+            if (
+                _is_ip_address(entry_host)
+                and self._host != entry_host
+                and not await self._async_verify_candidate_host(
+                    self._host,
+                    entry.data.get(CONF_DEVICE_ID) or entry.unique_id,
+                )
+            ):
+                return self.async_abort(reason="cannot_connect")
             self._async_update_existing_entry(entry)
             return self.async_abort(reason="already_configured")
 
@@ -250,17 +322,19 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="model_unsupported")
 
         # use the device ID as unique_id
-        unique_id = self._device_id
+        unique_id = str(self._device_id)
         _LOGGER.debug("async_step_dhcp: unique_id=%s", unique_id)
 
         # set the unique id for the entry, abort if it already exists.
-        # Update the stored host (and MAC) so a re-discovered device with a new
-        # IP keeps working instead of erroring out (issue #8).
+        # Update the stored host (when IP-based) and MAC so a re-discovered
+        # device with a new IP keeps working without overwriting DNS hostnames.
         await self.async_set_unique_id(unique_id)
-        updates: dict[str, Any] = {CONF_HOST: self._host}
-        if self._mac:
-            updates[CONF_MAC] = self._mac
-        self._abort_if_unique_id_configured(updates=updates)
+        existing_entry = self.hass.config_entries.async_entry_for_domain_unique_id(
+            DOMAIN,
+            unique_id,
+        )
+        updates = self._build_discovery_updates(existing_entry)
+        self._abort_if_unique_id_configured(updates=updates or None)
 
         # store the data for the next step to get confirmation
         self.context.update(
@@ -410,6 +484,13 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     detected_device_id = status.get(PhilipsApi.DEVICE_ID)
                     if detected_device_id != entry.data.get(CONF_DEVICE_ID):
                         return self.async_abort(reason="different_device")
+
+                    existing_mac = entry.data.get(CONF_MAC)
+                    if isinstance(existing_mac, str) and _is_locally_administered_mac(existing_mac):
+                        new_data = {k: v for k, v in entry.data.items() if k != CONF_MAC}
+                        new_data[CONF_HOST] = host_input
+                        new_data[CONF_STATUS] = status
+                        return self.async_update_reload_and_abort(entry, data=new_data)
 
                     return self.async_update_reload_and_abort(
                         entry,
