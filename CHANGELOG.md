@@ -9,6 +9,8 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Changed
 
+- Updated `philips-airctrl` dependency from `1.5.1` to `1.6.0` (includes upstream
+  observation renewal stability fix `tinkerologie/philips-airctrl#67`) (#246).
 - **Breaking:** Raised the minimum supported Home Assistant version from `2026.9.0` to
   `2026.11.0` and removed pre-2026.11 compatibility shims (`climate`, `light`, `repairs`)
   and legacy `pytest-homeassistant-custom-component` test harness support (#243).
