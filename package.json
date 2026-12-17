@@ -4,9 +4,9 @@
   "description": "Development tools for the Home Assistant integration",
   "private": true,
   "devDependencies": {
-    "@github/copilot": "1.0.116",
+    "@github/copilot": "1.0.120",
     "markdownlint-cli2": "0.24.2",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "pyright": "1.1.414"
   },
   "overrides": {
