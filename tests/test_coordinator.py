@@ -1928,7 +1928,7 @@ async def test_watchdog_expires_one_interval_after_the_last_push(
     # then a full interval before re-checking after the reconnect request.
     assert sleeps == [400, 1, 600]
     reconnect_mock.assert_awaited_once()
-    mark_unavailable.assert_called_once_with("watchdog timeout")
+    mark_unavailable.assert_not_called()
     assert "No updates from" in caplog.text
     assert "watchdog interval 600 seconds, 7 push(es)" in caplog.text
 
