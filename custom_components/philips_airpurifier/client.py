@@ -146,7 +146,7 @@ async def async_fetch_device_info(
     creator = create_client or CoAPClient.create
     client = await asyncio.wait_for(creator(host, sync=False), timeout=timeout)
     try:
-        return await client.get_device_info()
+        return await asyncio.wait_for(client.get_device_info(), timeout=timeout)
     finally:
         with contextlib.suppress(Exception):
             await client.shutdown()

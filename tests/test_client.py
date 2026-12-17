@@ -62,6 +62,24 @@ async def test_async_fetch_device_info_shuts_down_on_read_error() -> None:
     client.shutdown.assert_awaited()
 
 
+async def test_async_fetch_device_info_times_out_and_shuts_down() -> None:
+    """A hanging get_device_info honours timeout and shuts the client down."""
+    client = MagicMock()
+
+    async def _hang() -> dict[str, str]:
+        await asyncio.sleep(10)
+        return {}  # pragma: no cover
+
+    client.get_device_info = AsyncMock(side_effect=_hang)
+    client.shutdown = AsyncMock()
+    create = AsyncMock(return_value=client)
+
+    with pytest.raises(TimeoutError):
+        await async_fetch_device_info("1.2.3.4", timeout=0.01, create_client=create)
+
+    client.shutdown.assert_awaited()
+
+
 async def test_async_fetch_device_info_propagates_create_failure() -> None:
     """A failing client creation propagates and no client is created to shut down."""
     create = AsyncMock(side_effect=TimeoutError("connect timed out"))

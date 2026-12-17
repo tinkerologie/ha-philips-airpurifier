@@ -592,15 +592,10 @@ async def test_dhcp_discovery_already_configured(
     assert entry.data[CONF_MAC] == TEST_MAC_FORMATTED
 
 
-async def test_dhcp_discovery_mac_match_updates_host_without_probe(
+async def test_dhcp_discovery_mac_match_verifies_candidate_ip_before_updating(
     hass: HomeAssistant,
 ) -> None:
-    """Test DHCP discovery of a known device (by MAC) with a new IP.
-
-    The flow must update the stored host and abort without opening a CoAP
-    connection: the device only serves a single client and may not even be
-    reachable yet during an IP transition (issue #8).
-    """
+    """Test DHCP discovery of a known device (by MAC) with a new IP verifies the candidate IP."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -615,10 +610,16 @@ async def test_dhcp_discovery_mac_match_updates_host_without_probe(
     )
     entry.add_to_hass(hass)
 
-    with patch(
-        "custom_components.philips_airpurifier.config_flow.CoAPClient",
-    ) as mock_cls:
-        mock_cls.create = AsyncMock(side_effect=AssertionError("must not connect"))
+    with (
+        patch(
+            "custom_components.philips_airpurifier.config_flow.async_fetch_device_info",
+            AsyncMock(return_value={"device_id": TEST_DEVICE_ID, "modelid": TEST_MODEL}),
+        ) as mock_info,
+        patch(
+            "custom_components.philips_airpurifier.config_flow.CoAPClient",
+        ) as mock_cls,
+    ):
+        mock_cls.create = AsyncMock(side_effect=AssertionError("must not open full CoAP status probe"))
 
         result = await hass.config_entries.flow.async_init(
             DOMAIN,
@@ -633,7 +634,326 @@ async def test_dhcp_discovery_mac_match_updates_host_without_probe(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert entry.data[CONF_HOST] == TEST_HOST
+    mock_info.assert_awaited_once_with(TEST_HOST)
     mock_cls.create.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "probe_error",
+    [ConnectionRefusedError("ECONNREFUSED"), TimeoutError("timed out")],
+)
+async def test_dhcp_discovery_mac_match_rejects_unreachable_candidate_ip(
+    hass: HomeAssistant,
+    probe_error: Exception,
+) -> None:
+    """Test DHCP discovery does not overwrite host if candidate IP refuses connection or times out."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: "192.168.1.200",
+            CONF_MAC: TEST_MAC_FORMATTED,
+            CONF_MODEL: TEST_MODEL,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch(
+            "custom_components.philips_airpurifier.config_flow.async_fetch_device_info",
+            AsyncMock(side_effect=probe_error),
+        ),
+        patch.object(hass.config_entries, "async_schedule_reload") as reload_mock,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_DHCP},
+            data=DhcpServiceInfo(
+                ip="192.168.1.172",
+                macaddress=TEST_MAC,
+                hostname="",
+            ),
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"
+    assert entry.data[CONF_HOST] == "192.168.1.200"
+    reload_mock.assert_not_called()
+
+
+async def test_dhcp_discovery_mac_match_rejects_different_device_id(
+    hass: HomeAssistant,
+) -> None:
+    """Test DHCP discovery does not overwrite host if candidate IP reports a different device ID."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: "192.168.1.200",
+            CONF_MAC: TEST_MAC_FORMATTED,
+            CONF_MODEL: TEST_MODEL,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch(
+            "custom_components.philips_airpurifier.config_flow.async_fetch_device_info",
+            AsyncMock(return_value={"device_id": "different-device-id", "modelid": TEST_MODEL}),
+        ),
+        patch.object(hass.config_entries, "async_schedule_reload") as reload_mock,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_DHCP},
+            data=DhcpServiceInfo(
+                ip="192.168.1.172",
+                macaddress=TEST_MAC,
+                hostname="",
+            ),
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"
+    assert entry.data[CONF_HOST] == "192.168.1.200"
+    reload_mock.assert_not_called()
+
+
+async def test_dhcp_discovery_does_not_overwrite_dns_hostname(
+    hass: HomeAssistant,
+) -> None:
+    """Test DHCP discovery preserves a configured DNS hostname instead of overwriting with an IP."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: "mxchip.lan",
+            CONF_MAC: TEST_MAC_FORMATTED,
+            CONF_MODEL: TEST_MODEL,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload_mock:
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_DHCP},
+            data=DhcpServiceInfo(
+                ip="192.168.1.172",
+                macaddress=TEST_MAC,
+                hostname="",
+            ),
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == "mxchip.lan"
+    reload_mock.assert_not_called()
+
+
+async def test_dhcp_discovery_unique_id_match_preserves_dns_hostname(
+    hass: HomeAssistant,
+    mock_coap_client_config_flow: AsyncMock,
+) -> None:
+    """Test DHCP unique_id match backfills MAC without overwriting a configured DNS hostname."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: "mxchip.lan",
+            CONF_MODEL: TEST_MODEL,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_DHCP},
+        data=DhcpServiceInfo(
+            ip=TEST_HOST,
+            macaddress=TEST_MAC,
+            hostname="mxchip",
+        ),
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == "mxchip.lan"
+    assert entry.data[CONF_MAC] == TEST_MAC_FORMATTED
+
+
+async def test_dhcp_discovery_ignores_locally_administered_mac(
+    hass: HomeAssistant,
+) -> None:
+    """Test locally administered MACs (e.g. repeater/proxy-ARP) never match or get stored."""
+    local_mac = "ced84306128a"
+    local_mac_formatted = "ce:d8:43:06:12:8a"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: "mxchip.lan",
+            CONF_MAC: local_mac_formatted,
+            CONF_MODEL: TEST_MODEL,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch(
+            "custom_components.philips_airpurifier.config_flow.CoAPClient",
+        ) as mock_cls,
+        patch(
+            "custom_components.philips_airpurifier.config_flow.async_fetch_device_info",
+            AsyncMock(side_effect=ConnectionRefusedError("ECONNREFUSED")),
+        ),
+        patch.object(hass.config_entries, "async_schedule_reload") as reload_mock,
+    ):
+        mock_cls.create = AsyncMock(side_effect=ConnectionRefusedError("ECONNREFUSED"))
+
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_DHCP},
+            data=DhcpServiceInfo(
+                ip="192.168.1.172",
+                macaddress=local_mac,
+                hostname="",
+            ),
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"
+    assert entry.data[CONF_HOST] == "mxchip.lan"
+    reload_mock.assert_not_called()
+
+
+async def test_dhcp_discovery_does_not_store_locally_administered_mac_on_create(
+    hass: HomeAssistant,
+    mock_coap_client_config_flow: AsyncMock,
+) -> None:
+    """Test creating an entry from DHCP with a locally administered MAC omits CONF_MAC."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_DHCP},
+        data=DhcpServiceInfo(
+            ip=TEST_HOST,
+            macaddress="ced84306128a",
+            hostname="mxchip",
+        ),
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "confirm"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_MAC not in result["data"]
+
+
+async def test_reconfigure_clears_locally_administered_mac(
+    hass: HomeAssistant,
+    mock_coap_client_config_flow: AsyncMock,
+) -> None:
+    """Test reconfiguring an entry strips a stale locally administered CONF_MAC."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: "192.168.1.172",
+            CONF_MAC: "ce:d8:43:06:12:8a",
+            CONF_MODEL: TEST_MODEL,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "mxchip.lan"},
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_HOST] == "mxchip.lan"
+    assert CONF_MAC not in entry.data
+
+
+async def test_reconfigure_preserves_universally_administered_mac(
+    hass: HomeAssistant,
+    mock_coap_client_config_flow: AsyncMock,
+) -> None:
+    """Test reconfiguring an entry keeps a valid universally administered CONF_MAC."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: "192.168.1.200",
+            CONF_MAC: TEST_MAC_FORMATTED,
+            CONF_MODEL: TEST_MODEL,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "mxchip.lan"},
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_HOST] == "mxchip.lan"
+    assert entry.data[CONF_MAC] == TEST_MAC_FORMATTED
+
+
+async def test_dhcp_discovery_handles_malformed_mac(
+    hass: HomeAssistant,
+    mock_coap_client_config_flow: AsyncMock,
+) -> None:
+    """Test DHCP discovery gracefully handles a non-hex malformed MAC string."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_DHCP},
+        data=DhcpServiceInfo(
+            ip=TEST_HOST,
+            macaddress="not-a-mac",
+            hostname="mxchip",
+        ),
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "confirm"
 
 
 async def test_dhcp_discovery_host_match_backfills_mac(

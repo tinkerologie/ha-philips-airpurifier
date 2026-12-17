@@ -15,6 +15,10 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Fixed
 
+- DHCP discovery no longer overwrites configured DNS hostnames, ignores locally
+  administered (repeater/proxy-ARP) MAC addresses, verifies candidate IP changes
+  against the device's `sys/dev/info` ID before updating `CONF_HOST`, and clears
+  stale locally administered MACs during reconfiguration (#230).
 - `philips_airpurifier.filter_reset` now supports Gen2 (`D05-13`/`D05-07`) and Gen3
   (`D0520D`/`D05207`, `D0540E`/`D05408`) filter keys in addition to Gen1 keys (#234).
 - Replaced deprecated Home Assistant constants `ATTR_STATE_CLASS`, `ATTR_BRIGHTNESS`,
