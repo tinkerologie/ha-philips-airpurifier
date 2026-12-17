@@ -253,6 +253,57 @@ async def test_reset_filter_counters_zero_capacity_skips_call() -> None:
     coordinator.async_set_control_value.assert_not_awaited()
 
 
+async def test_reset_filter_counters_gen3_ac0951(caplog: pytest.LogCaptureFixture) -> None:
+    """Test filter reset resolves Gen3 pre-filter and NanoProtect keys (AC0951)."""
+    coordinator = AsyncMock()
+    coordinator.data = {
+        "D0520D": 0,
+        "D05207": 360,
+        "D0540E": 1200,
+        "D05408": 4800,
+    }
+
+    with caplog.at_level("WARNING"):
+        await _reset_filter_counters(coordinator, "pre_filter")
+        await _reset_filter_counters(coordinator, "nanoprotect_filter")
+
+    assert coordinator.async_set_control_value.await_args_list == [
+        (("D0520D", 360),),
+        (("D0540E", 4800),),
+    ]
+    assert "total capacity unknown" not in caplog.text
+
+
+async def test_reset_filter_counters_gen3_all() -> None:
+    """Test filter reset with 'all' resets all present Gen3 filters."""
+    coordinator = AsyncMock()
+    coordinator.data = {
+        "D0520D": 0,
+        "D05207": 360,
+        "D0540E": 1200,
+        "D05408": 4800,
+    }
+
+    await _reset_filter_counters(coordinator, "all")
+
+    assert coordinator.async_set_control_value.await_args_list == [
+        (("D0520D", 360),),
+        (("D0540E", 4800),),
+    ]
+
+
+async def test_reset_filter_counters_gen2_prefilter() -> None:
+    """Test filter reset resolves Gen2 pre-filter keys."""
+    coordinator = AsyncMock()
+    coordinator.data = {"D05-13": 0, "D05-07": 360}
+
+    await _reset_filter_counters(coordinator, "pre_filter")
+
+    assert coordinator.async_set_control_value.await_args_list == [
+        (("D05-13", 360),),
+    ]
+
+
 async def test_filter_reset_service_invalid_entity_raises(
     hass: HomeAssistant,
 ) -> None:
