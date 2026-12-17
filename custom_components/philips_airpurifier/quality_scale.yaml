@@ -23,14 +23,15 @@ rules:
     status: done
     comment: Uses philips-airctrl from PyPI.
   docs-actions:
-    status: todo
-    comment: README does not document the filter_reset and set_child_lock actions yet.
+    status: done
+    comment: README documents the filter_reset and set_child_lock actions, targets, and parameters.
   docs-high-level-description:
     status: done
   docs-installation-instructions:
     status: done
   docs-removal-instructions:
-    status: todo
+    status: done
+    comment: README documents removing a device entry and uninstalling the integration.
   entity-event-setup:
     status: done
     comment: Entities subscribe through CoordinatorEntity only.
@@ -65,8 +66,8 @@ rules:
       Base coordinator entry cleanup owns shutdown; repeated/concurrent cleanup,
       bounded cancellation and late reconnect protection are covered by tests.
   docs-configuration-parameters:
-    status: todo
-    comment: The watchdog options are not documented in the README yet.
+    status: done
+    comment: README documents the update_watchdog and missed_package_count options.
   docs-installation-parameters:
     status: done
   entity-unavailable:
@@ -92,16 +93,17 @@ rules:
   discovery-update-info:
     status: done
     comment: >-
-      DHCP discoveries are matched against existing entries by MAC (or host)
-      before any network I/O; the stored host is updated and the entry
-      reloaded when the device IP changes.
+      DHCP discoveries ignore locally administered MACs, preserve configured DNS
+      hostnames, and verify candidate IP changes via plaintext sys/dev/info before
+      updating CONF_HOST and reloading the entry.
   discovery:
     status: done
     comment: DHCP discovery via MAC address prefixes and registered devices.
   docs-data-update:
     status: done
   docs-examples:
-    status: todo
+    status: done
+    comment: README includes Home Assistant automation YAML examples.
   docs-known-limitations:
     status: done
   docs-supported-devices:
@@ -111,7 +113,8 @@ rules:
   docs-troubleshooting:
     status: done
   docs-use-cases:
-    status: todo
+    status: done
+    comment: README documents common home automation use cases.
   dynamic-devices:
     status: exempt
     comment: Single device per config entry.
@@ -141,17 +144,17 @@ rules:
   async-dependency:
     status: done
     comment: >-
-      Inspected philips-airctrl 1.3.0 creation, read, write, observation and close
+      Inspected philips-airctrl 1.6.1 creation, read, write, observation and close
       paths: network I/O is asynchronous. Transport imports are preloaded in an
       executor. The unused synchronous discovery helper is not called.
   inject-websession:
     status: exempt
     comment: The device speaks CoAP over UDP; there is no HTTP session to inject.
   strict-typing:
-    status: todo
+    status: done
     comment: >-
       Integration Pyright strict checks pass with Unknown/Optional diagnostics
       enforced as errors and narrow HA descriptor compatibility suppressions.
-      philips-airctrl 1.3.0 ships py.typed, but verifytypes reports only 86.3%
-      public type completeness; upstream typing work remains. Core's
-      .strict-typing registration is not applicable to this custom integration.
+      philips-airctrl 1.6.1 ships py.typed and passes pyright --verifytypes
+      philips_airctrl --ignoreexternal with 100% public type completeness (213/213).
+      Core's .strict-typing registration is not applicable to this custom integration.

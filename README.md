@@ -76,6 +76,22 @@ _These steps use the procedural rules of ASD-STE100 Simplified Technical English
 
 Home Assistant identifies the model during setup. If the IP address changes and discovery cannot update it, open the integration entry menu and select **Reconfigure**.
 
+### Options
+
+Open **Settings → Devices & services**, select **Philips AirPurifier**, and choose **Configure** on a device entry to adjust watchdog behavior.
+
+| Option                  | Default | Description                                                                                                                                              |
+| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enable update watchdog  | `true`  | Reconnect automatically when the device stops pushing updates for longer than the watchdog interval. Disable to rely solely on passive CoAP observation. |
+| Missed package count    | `3`     | Number of missed CoAP update intervals (`1` to `20`) before the watchdog triggers a reconnect. Increase if your device is quiet in standby.              |
+
+### Remove the integration
+
+1. Open **Settings → Devices & services**.
+2. Select **Philips AirPurifier**.
+3. Open the menu (`⋮`) on the device entry you want to remove and select **Delete**.
+4. To uninstall the custom integration completely, remove **Philips AirPurifier** from **Settings → Marketplace** (or delete `custom_components/philips_airpurifier/` for manual installs) and restart Home Assistant.
+
 ASD-STE100 was developed for aerospace maintenance documentation. This procedure applies its guidance on short sentences, imperative verbs, and one instruction per sentence. [ASD-STE100, section 5](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf)
 
 ## Supported devices
@@ -113,6 +129,73 @@ Match the model code on your device label. Available entities depend on the mode
 | Adjust   | Display backlight, child lock, timer, and other model-specific settings.                                   |
 
 For example, use the PM2.5 sensor in an automation that changes the purifier preset. Use the filter life sensor to plan a replacement.
+
+## Actions
+
+The integration registers two actions under the `philips_airpurifier` domain.
+
+### `philips_airpurifier.filter_reset`
+
+Reset the device's filter life counters after cleaning or replacing a filter (supports Gen1, Gen2, and Gen3 models).
+
+| Field                        | Required | Default | Description                                                                                            |
+| ---------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `filter_type`                | No       | `all`   | Filter counter to reset: `all`, `pre_filter`, `hepa_filter`, `active_carbon_filter`, or `nanoprotect_filter`. |
+| `reset_maintenance_schedule` | No       | `true`  | Reserved for compatibility with existing automations.                                                  |
+
+Target any `fan` or `sensor` entity belonging to the purifier.
+
+### `philips_airpurifier.set_child_lock`
+
+Enable or disable the physical button lock on the device.
+
+| Field     | Required | Description                                     |
+| --------- | -------- | ----------------------------------------------- |
+| `enabled` | Yes      | Set to `true` to enable or `false` to disable.  |
+
+Target any `fan` or `switch` entity belonging to the purifier.
+
+## Use cases and automation examples
+
+Common ways to automate your Philips device in Home Assistant:
+
+- **Air quality boost:** Switch to turbo mode when indoor PM2.5 spikes while cooking, then return to auto mode once the air clears.
+- **Quiet night schedule:** Switch the purifier to sleep mode and dim or turn off the display backlight at bedtime.
+- **Filter maintenance reminders:** Notify your phone when the NanoProtect or pre-filter sensor drops below 15%, then run `philips_airpurifier.filter_reset` after servicing.
+- **Child safety:** Enable child lock automatically during daytime hours or when guests arrive.
+
+<details>
+<summary>YAML automation examples</summary>
+
+Boost purification when PM2.5 exceeds 35 µg/m³:
+
+```yaml
+automation:
+  - alias: "Boost office purifier on high PM2.5"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.office_pm2_5
+        above: 35
+        for: "00:02:00"
+    actions:
+      - action: fan.set_preset_mode
+        target:
+          entity_id: fan.office
+        data:
+          preset_mode: turbo
+```
+
+Reset the pre-filter counter from a script or button after cleaning:
+
+```yaml
+action: philips_airpurifier.filter_reset
+target:
+  entity_id: fan.office
+data:
+  filter_type: pre_filter
+```
+
+</details>
 
 ## Dashboard cards
 
