@@ -15,6 +15,12 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Fixed
 
+- Push-only firmware (`AWS_Philips_AIR_Combo@86`) stays available through quiet periods (#172).
+  A reconnect is complete once the sync handshake answers and goes straight to observing, and
+  the watchdog only reconnects on silence. When the first status read times out, setup finishes
+  with the stored status and the entities stay unavailable until the device pushes.
+- Diagnostics report `seconds_since_last_push`, and the filter check skips stored or outage-era
+  data (#172).
 - DHCP discovery no longer overwrites configured DNS hostnames, ignores locally
   administered (repeater/proxy-ARP) MAC addresses, verifies candidate IP changes
   against the device's `sys/dev/info` ID before updating `CONF_HOST`, and clears

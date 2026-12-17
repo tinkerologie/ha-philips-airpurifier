@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.philips_airpurifier import async_unload_entry
 from custom_components.philips_airpurifier.const import (
@@ -15,9 +15,11 @@ from custom_components.philips_airpurifier.const import (
 )
 from custom_components.philips_airpurifier.repairs import async_create_issue
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_HOST, CONF_NAME
+from homeassistant.const import CONF_HOST, CONF_NAME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
+
+from .const import MOCK_STATUS_GEN1
 
 from tests.harness import MockConfigEntry
 
@@ -45,6 +47,39 @@ async def test_setup_entry_connection_error(
         await hass.async_block_till_done()
 
         assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_setup_with_a_silent_status_read_waits_for_the_first_push(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_coap_client: AsyncMock,
+) -> None:
+    """Test a timed-out first status read loads the entry with unavailable entities until a push."""
+    mock_coap_client.get_status.side_effect = TimeoutError
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    entity_ids = [
+        entry.entity_id
+        for entry in er.async_entries_for_config_entry(er.async_get(hass), mock_config_entry.entry_id)
+        if not entry.disabled
+    ]
+    assert entity_ids
+    assert {hass.states.get(entity_id).state for entity_id in entity_ids} == {STATE_UNAVAILABLE}
+
+    async def stream():
+        yield MOCK_STATUS_GEN1.copy()
+
+    coordinator = mock_config_entry.runtime_data
+    mock_coap_client.observe_status = MagicMock(return_value=stream())
+    with patch.object(coordinator, "_async_reconnect", new=AsyncMock()):
+        await coordinator._async_observe_status()
+    await hass.async_block_till_done()
+
+    assert STATE_UNAVAILABLE not in {hass.states.get(entity_id).state for entity_id in entity_ids}
 
 
 async def test_unload_entry(

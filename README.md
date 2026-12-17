@@ -20,6 +20,7 @@ Control compatible Philips air purifiers, humidifiers, fans, and heaters from Ho
 You need **Home Assistant 2026.11.0 or later** and a [supported Philips device](#supported-devices) that Home Assistant can reach over your local network. Some firmware versions disable local CoAP or stop responding to it intermittently. If local control is a purchase requirement, verify the firmware or buy from a seller with a return policy.
 
 <!-- ha-marketplace:exclude-start -->
+
 ### Install from Marketplace
 
 [Marketplace](https://www.home-assistant.io/integrations/marketplace/) is built into Home Assistant 2026.11 and later. Existing HACS installations migrate automatically when you upgrade.
@@ -190,13 +191,12 @@ logger:
 
 Leave the watchdog settings as they were when the issue occurred. Stop other local CoAP clients, such as a second Home Assistant instance. If possible, download device diagnostics during the outage and after recovery. The `connection` section contains the reconnect state and last error.
 
-| Log message                          | Meaning                                                              |
-| ------------------------------------ | -------------------------------------------------------------------- |
-| `No updates from … for N seconds`    | The last push arrived approximately N seconds before this line.      |
-| `failed at the create stage`         | The device did not answer the connection handshake.                  |
-| `failed at the status stage`         | The handshake worked but the device did not answer the status read.  |
-| `registered but no initial response` | The client subscribed but received no initial push.                  |
-| `Reconnected … after N attempt(s)`   | The connection recovered. The log line includes the outage duration. |
+| Log message                          | Meaning                                                            |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| `No updates from … for N seconds`    | The last push or reconnect was approximately N seconds earlier.    |
+| `failed at the create stage`         | The device did not answer the connection handshake.                |
+| `registered but no initial response` | The client subscribed but received no initial push.                |
+| `Reconnected … after N attempt(s)`   | The connection recovered, with the outage duration if it was down. |
 
 Download the log from **Settings → System → Logs**. Restore the normal log levels after the capture. Remove IP addresses, device identifiers, and personal names before sharing logs or diagnostics.
 
@@ -209,6 +209,7 @@ Search [existing issues](https://github.com/tinkerologie/ha-philips-airpurifier/
 For a model request, use the [philips-airctrl CLI](https://github.com/tinkerologie/philips-airctrl) to collect status data if the device responds to a status read. Stop the integration for that device before running another local CoAP client. Capture the relevant modes and remove identifiers before attaching the data.
 
 <!-- ha-marketplace:exclude-start -->
+
 ## Contributing
 
 Read the [contribution guide](./CONTRIBUTING.md) for issue triage, local setup, and pull request checks. See the [changelog](./CHANGELOG.md) for release changes and the [quality scale self-audit](./custom_components/philips_airpurifier/quality_scale.yaml) for implementation status.
@@ -218,4 +219,5 @@ Read the [contribution guide](./CONTRIBUTING.md) for issue triage, local setup, 
 The integration builds on [rgerganov’s protocol research](https://xakcop.com/post/ctrl-air-purifier/), [betaboon’s original CoAP integration](https://github.com/betaboon/philips-airpurifier-coap), and work by [Denaun](https://github.com/Denaun), [mhetzi](https://github.com/mhetzi), [Kraineff](https://github.com/Kraineff), [shexbeer](https://github.com/shexbeer), [Thomas Lovén](https://github.com/thomasloven), and the [project contributors](https://github.com/tinkerologie/ha-philips-airpurifier/graphs/contributors).
 
 The project uses the [Apache 2.0 license](./LICENSE). The bundled icon handling code uses the [MIT license](./custom_components/philips_airpurifier/LICENSE.txt). You can also [support the project on GitHub Sponsors](https://github.com/sponsors/ruaan-deysel).
+
 <!-- ha-marketplace:exclude-end -->
