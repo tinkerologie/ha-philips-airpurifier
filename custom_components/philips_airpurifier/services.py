@@ -168,16 +168,23 @@ async def _reset_filter_counters(
     coordinator: PhilipsAirPurifierCoordinator,
     filter_type: str,
 ) -> None:
-    """Reset filter life counters."""
-    filter_mappings = {
-        "pre_filter": ("fltsts0", "flttotal0"),
-        "hepa_filter": ("fltsts1", "flttotal1"),
-        "active_carbon_filter": ("fltsts2", "flttotal2"),
-        "nanoprotect_filter": ("D05-14", "D05-08"),
+    """Reset filter life counters across Gen1, Gen2, and Gen3 key layouts."""
+    filter_mappings: dict[str, tuple[tuple[str, str], ...]] = {
+        "pre_filter": (
+            (PhilipsApi.FILTER_PRE, PhilipsApi.FILTER_PRE_TOTAL),
+            (PhilipsApi.FILTER_NANOPROTECT_PREFILTER, PhilipsApi.FILTER_NANOPROTECT_CLEAN_TOTAL),
+            (PhilipsApi.NEW2_FILTER_NANOPROTECT_PREFILTER, PhilipsApi.NEW2_FILTER_NANOPROTECT_PREFILTER_TOTAL),
+        ),
+        "hepa_filter": ((PhilipsApi.FILTER_HEPA, PhilipsApi.FILTER_HEPA_TOTAL),),
+        "active_carbon_filter": ((PhilipsApi.FILTER_ACTIVE_CARBON, PhilipsApi.FILTER_ACTIVE_CARBON_TOTAL),),
+        "nanoprotect_filter": (
+            (PhilipsApi.FILTER_NANOPROTECT, PhilipsApi.FILTER_NANOPROTECT_TOTAL),
+            (PhilipsApi.NEW2_FILTER_NANOPROTECT, PhilipsApi.NEW2_FILTER_NANOPROTECT_TOTAL),
+        ),
     }
 
     if filter_type == "all":
-        filters_to_reset = list(filter_mappings.values())
+        target_types = list(filter_mappings)
     else:
         if filter_type not in filter_mappings:
             raise ServiceValidationError(
@@ -186,14 +193,17 @@ async def _reset_filter_counters(
                 translation_key="unknown_filter_type",
                 translation_placeholders={"filter_type": filter_type},
             )
-        filters_to_reset = [filter_mappings[filter_type]]
+        target_types = [filter_type]
 
     status = coordinator.data or {}
 
-    for status_key, total_key in filters_to_reset:
-        total_capacity = status.get(total_key, 0)
-        if total_capacity > 0:
-            await coordinator.async_set_control_value(status_key, total_capacity)
-            _LOGGER.info("Reset filter %s to full capacity (%s)", status_key, total_capacity)
-        else:
-            _LOGGER.warning("Could not reset filter %s: total capacity unknown", status_key)
+    for target_type in target_types:
+        reset_any = False
+        for status_key, total_key in filter_mappings[target_type]:
+            total_capacity = status.get(total_key, 0)
+            if total_capacity > 0:
+                await coordinator.async_set_control_value(status_key, total_capacity)
+                _LOGGER.info("Reset filter %s to full capacity (%s)", status_key, total_capacity)
+                reset_any = True
+        if not reset_any:
+            _LOGGER.warning("Could not reset filter %s: total capacity unknown", target_type)
