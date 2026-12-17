@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.number import NumberDeviceClass
 from homeassistant.components.sensor import (
-    ATTR_STATE_CLASS,
     SensorDeviceClass,
+    SensorEntityCapabilityAttribute,
     SensorStateClass,
 )
 from homeassistant.const import (
@@ -616,42 +616,42 @@ SENSOR_TYPES: dict[str, SensorDescription] = {
     #     ATTR_DEVICE_CLASS: SensorDeviceClass.AQI,
     #     FanAttributes.ICON_MAP: {0: "mdi:blur"},
     #     FanAttributes.LABEL: FanAttributes.AIR_QUALITY_INDEX,
-    #     ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+    #     SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     # },
     PhilipsApi.INDOOR_ALLERGEN_INDEX: {
         FanAttributes.LABEL: FanAttributes.INDOOR_ALLERGEN_INDEX,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     },
     PhilipsApi.NEW_INDOOR_ALLERGEN_INDEX: {
         FanAttributes.LABEL: FanAttributes.INDOOR_ALLERGEN_INDEX,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     },
     PhilipsApi.NEW2_INDOOR_ALLERGEN_INDEX: {
         FanAttributes.LABEL: FanAttributes.INDOOR_ALLERGEN_INDEX,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     },
     PhilipsApi.PM25: {
         ATTR_DEVICE_CLASS: SensorDeviceClass.PM25,
         FanAttributes.LABEL: FanAttributes.PM25,
         FanAttributes.UNIT: UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     },
     PhilipsApi.NEW_PM25: {
         ATTR_DEVICE_CLASS: SensorDeviceClass.PM25,
         FanAttributes.LABEL: FanAttributes.PM25,
         FanAttributes.UNIT: UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     },
     PhilipsApi.NEW2_PM25: {
         ATTR_DEVICE_CLASS: SensorDeviceClass.PM25,
         FanAttributes.LABEL: FanAttributes.PM25,
         FanAttributes.UNIT: UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     },
     PhilipsApi.NEW2_GAS: {
         FanAttributes.LABEL: FanAttributes.GAS,
         FanAttributes.UNIT: "L",
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     },
     PhilipsApi.TOTAL_VOLATILE_ORGANIC_COMPOUNDS: {
         # The Philips "tvoc" value is an air-quality level/index, not a mass
@@ -659,57 +659,57 @@ SENSOR_TYPES: dict[str, SensorDescription] = {
         # device class (which mandates µg/m³ or mg/m³ and otherwise logs a
         # validation warning on every state update). See issue #29.
         FanAttributes.LABEL: FanAttributes.TOTAL_VOLATILE_ORGANIC_COMPOUNDS,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
     },
     PhilipsApi.HUMIDITY: {
         ATTR_DEVICE_CLASS: SensorDeviceClass.HUMIDITY,
         FanAttributes.LABEL: FanAttributes.HUMIDITY,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
         FanAttributes.UNIT: PERCENTAGE,
     },
     PhilipsApi.NEW2_HUMIDITY: {
         ATTR_DEVICE_CLASS: SensorDeviceClass.HUMIDITY,
         FanAttributes.LABEL: FanAttributes.HUMIDITY,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
         FanAttributes.UNIT: PERCENTAGE,
     },
     PhilipsApi.NEW2_REMAINING_TIME: {
         ATTR_DEVICE_CLASS: SensorDeviceClass.DURATION,
         FanAttributes.LABEL: FanAttributes.TIME_REMAINING,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
         FanAttributes.UNIT: UnitOfTime.MINUTES,
     },
     PhilipsApi.NEW2_FAN_SPEED: {
         FanAttributes.LABEL: FanAttributes.SPEED,
         FanAttributes.ENABLED_DEFAULT: False,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
         CONF_ENTITY_CATEGORY: EntityCategory.DIAGNOSTIC,
     },
     PhilipsApi.TEMPERATURE: {
         ATTR_DEVICE_CLASS: SensorDeviceClass.TEMPERATURE,
         FanAttributes.LABEL: ATTR_TEMPERATURE,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
         FanAttributes.UNIT: UnitOfTemperature.CELSIUS,
     },
     PhilipsApi.NEW2_TEMPERATURE: {
         ATTR_DEVICE_CLASS: SensorDeviceClass.TEMPERATURE,
         FanAttributes.LABEL: ATTR_TEMPERATURE,
         FanAttributes.VALUE: _to_celsius_from_tenths,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
         FanAttributes.UNIT: UnitOfTemperature.CELSIUS,
     },
     # diagnostic information
     PhilipsApi.WATER_LEVEL: {
         FanAttributes.LABEL: FanAttributes.WATER_LEVEL,
         FanAttributes.VALUE: _water_level_value,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
         FanAttributes.UNIT: PERCENTAGE,
         CONF_ENTITY_CATEGORY: EntityCategory.DIAGNOSTIC,
     },
     PhilipsApi.RSSI: {
         FanAttributes.LABEL: FanAttributes.RSSI,
         FanAttributes.ENABLED_DEFAULT: False,
-        ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.MEASUREMENT,
         ATTR_DEVICE_CLASS: SensorDeviceClass.SIGNAL_STRENGTH,
         FanAttributes.UNIT: SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
         CONF_ENTITY_CATEGORY: EntityCategory.DIAGNOSTIC,
@@ -718,7 +718,7 @@ SENSOR_TYPES: dict[str, SensorDescription] = {
         FanAttributes.LABEL: FanAttributes.RUNTIME,
         FanAttributes.ENABLED_DEFAULT: False,
         FanAttributes.VALUE: _runtime_hours,
-        ATTR_STATE_CLASS: SensorStateClass.TOTAL,
+        SensorEntityCapabilityAttribute.STATE_CLASS: SensorStateClass.TOTAL,
         ATTR_DEVICE_CLASS: SensorDeviceClass.DURATION,
         FanAttributes.UNIT: UnitOfTime.HOURS,
         CONF_ENTITY_CATEGORY: EntityCategory.DIAGNOSTIC,
