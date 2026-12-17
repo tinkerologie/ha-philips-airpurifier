@@ -152,27 +152,20 @@ async def async_fetch_device_info(
             await client.shutdown()
 
 
-async def async_fetch_status_with_nudge(
+async def async_open_client_with_nudge(
     host: str,
     nudge: list[tuple[str, Any]],
     connect_timeout: float = 30,
     status_timeout: float = 30,
     create_client: Any | None = None,
-) -> dict[str, Any]:
-    """Fetch status from a device that only pushes on a real state change.
+) -> tuple[dict[str, Any], CoAPClient]:
+    """Connect, nudge for a push, and return the open client for handoff.
 
-    Some firmwares never answer a status read; they only push the status
-    resource to observers when the device state changes. This opens an
-    observation and sends ``nudge`` control writes on the *same* CoAP client to
-    force the first push. Each write has its own deadline. If the client
-    acknowledges the final write, the returned snapshot reflects that restored
-    value under the bare status key, even if the first push was transient.
-
-    A single client is used for both the observation and the nudge writes:
-    these firmwares appear to serve only one CoAP client, so a second
-    connection would evict the observer and the push would never arrive. The
-    observe GET and the encrypted control POST are independent requests on the
-    one shared context, so they coexist safely.
+    Same observe-plus-nudge behaviour as :func:`async_fetch_status_with_nudge`,
+    but leaves the CoAP client open so the coordinator can keep the session
+    instead of opening a second connection (which times out on push-only
+    firmware). On failure before a push, the client is shut down before the
+    exception is raised.
     """
     _ = status_timeout  # bounded per-attempt by _NUDGE_WAIT_TIMEOUT below
     client = await async_create_client(host, timeout=connect_timeout, create_client=create_client)
@@ -190,6 +183,7 @@ async def async_fetch_status_with_nudge(
             _LOGGER.debug("Nudge: observe stream for %s ended before a push: %s", host, ex)
 
     watch_task = asyncio.create_task(_watch())
+    handoff = False
     try:
         # Let the observation register on the device before changing state.
         await asyncio.sleep(_NUDGE_REGISTER_DELAY)
@@ -229,8 +223,11 @@ async def async_fetch_status_with_nudge(
                 _LOGGER.debug("Nudge: push received from %s on attempt %d", host, attempt)
                 if resting_write_acknowledged:
                     key, value = nudge[-1]
-                    return {**result["status"], key.partition("#")[0]: value}
-                return result["status"]
+                    status = {**result["status"], key.partition("#")[0]: value}
+                else:
+                    status = result["status"]
+                handoff = True
+                return status, client
             if watch_task.done():
                 _LOGGER.debug(
                     "Nudge: observation for %s ended without a push on attempt %d/%d",
@@ -250,5 +247,46 @@ async def async_fetch_status_with_nudge(
         watch_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await watch_task
-        with contextlib.suppress(Exception):
-            await client.shutdown()
+        if not handoff:
+            with contextlib.suppress(Exception):
+                await client.shutdown()
+
+
+async def async_fetch_status_with_nudge(
+    host: str,
+    nudge: list[tuple[str, Any]],
+    connect_timeout: float = 30,
+    status_timeout: float = 30,
+    create_client: Any | None = None,
+) -> dict[str, Any]:
+    """Fetch status from a device that only pushes on a real state change.
+
+    Some firmwares never answer a status read; they only push the status
+    resource to observers when the device state changes. This opens an
+    observation and sends ``nudge`` control writes on the *same* CoAP client to
+    force the first push. Each write has its own deadline. If the client
+    acknowledges the final write, the returned snapshot reflects that restored
+    value under the bare status key, even if the first push was transient.
+
+    A single client is used for both the observation and the nudge writes:
+    these firmwares appear to serve only one CoAP client, so a second
+    connection would evict the observer and the push would never arrive. The
+    observe GET and the encrypted control POST are independent requests on the
+    one shared context, so they coexist safely.
+
+    The CoAP client is always shut down before this function returns.
+    """
+    client: CoAPClient | None = None
+    try:
+        status, client = await async_open_client_with_nudge(
+            host,
+            nudge,
+            connect_timeout=connect_timeout,
+            status_timeout=status_timeout,
+            create_client=create_client,
+        )
+        return status
+    finally:
+        if client is not None:
+            with contextlib.suppress(Exception):
+                await client.shutdown()
