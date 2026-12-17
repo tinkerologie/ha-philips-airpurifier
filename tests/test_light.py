@@ -9,8 +9,7 @@ from custom_components.philips_airpurifier.coordinator import (
 )
 from custom_components.philips_airpurifier.light import PhilipsLight
 from custom_components.philips_airpurifier.model import DeviceInformation
-import homeassistant.components.light as ha_light
-from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
+from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN, LightServiceArgument
 from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, SERVICE_TURN_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -21,10 +20,6 @@ from tests.harness import MockConfigEntry
 
 BACKLIGHT_ENTITY_ID = "light.living_room_display_backlight"
 BRIGHTNESS_ENTITY_ID = "light.living_room_light_brightness"
-_LIGHT_SERVICE_ARGUMENT = getattr(ha_light, "LightServiceArgument", None)
-_ATTR_BRIGHTNESS: str = (
-    _LIGHT_SERVICE_ARGUMENT.BRIGHTNESS if _LIGHT_SERVICE_ARGUMENT is not None else ha_light.ATTR_BRIGHTNESS
-)
 
 
 async def test_light_setup(
@@ -136,7 +131,7 @@ async def test_light_brightness_turn_on_with_brightness(
         SERVICE_TURN_ON,
         {
             ATTR_ENTITY_ID: BRIGHTNESS_ENTITY_ID,
-            _ATTR_BRIGHTNESS: 128,
+            LightServiceArgument.BRIGHTNESS: 128,
         },
         blocking=True,
     )
@@ -189,7 +184,7 @@ async def test_light_brightness_turn_on_full_brightness(
         SERVICE_TURN_ON,
         {
             ATTR_ENTITY_ID: BRIGHTNESS_ENTITY_ID,
-            _ATTR_BRIGHTNESS: 255,
+            LightServiceArgument.BRIGHTNESS: 255,
         },
         blocking=True,
     )

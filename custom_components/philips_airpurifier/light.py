@@ -9,12 +9,12 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-import homeassistant.components.light as ha_light
 from homeassistant.components.light import (
     EFFECT_OFF,
     ColorMode,
     LightEntity,
     LightEntityFeature,
+    LightServiceArgument,
 )
 from homeassistant.const import ATTR_DEVICE_CLASS, CONF_ENTITY_CATEGORY
 
@@ -39,15 +39,6 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
-
-# Home Assistant 2027.1 deprecated ATTR_BRIGHTNESS and ATTR_EFFECT in favour of
-# LightServiceArgument (introduced after 2026.9). Resolve lazily so newer Core
-# releases never touch the deprecated module attributes while 2026.9 still works.
-_LIGHT_SERVICE_ARGUMENT = getattr(ha_light, "LightServiceArgument", None)
-_ATTR_BRIGHTNESS: str = (
-    _LIGHT_SERVICE_ARGUMENT.BRIGHTNESS if _LIGHT_SERVICE_ARGUMENT is not None else ha_light.ATTR_BRIGHTNESS
-)
-_ATTR_EFFECT: str = _LIGHT_SERVICE_ARGUMENT.EFFECT if _LIGHT_SERVICE_ARGUMENT is not None else ha_light.ATTR_EFFECT
 
 
 async def async_setup_entry(
@@ -148,18 +139,18 @@ class PhilipsLight(PhilipsAirPurifierEntity, LightEntity):  # pyright: ignore[re
     async def async_turn_on(self, **kwargs: Any) -> None:  # pragma: no cover
         """Turn the light on."""
         value = self._on
-        if _ATTR_EFFECT in kwargs:
-            self._attr_effect = kwargs[_ATTR_EFFECT]
+        if LightServiceArgument.EFFECT in kwargs:
+            self._attr_effect = kwargs[LightServiceArgument.EFFECT]
             if self._attr_effect == SWITCH_AUTO:
                 value = self._auto
         elif self._dimmable:
-            if _ATTR_BRIGHTNESS in kwargs:  # pragma: no branch
-                if self._medium and kwargs[_ATTR_BRIGHTNESS] < 255:
+            if LightServiceArgument.BRIGHTNESS in kwargs:  # pragma: no branch
+                if self._medium and kwargs[LightServiceArgument.BRIGHTNESS] < 255:
                     value = self._medium
                 else:
                     if self._on is None:
                         return
-                    value = round(int(self._on) * int(kwargs[_ATTR_BRIGHTNESS]) / 255)
+                    value = round(int(self._on) * int(kwargs[LightServiceArgument.BRIGHTNESS]) / 255)
             else:
                 if self._on is None:
                     return

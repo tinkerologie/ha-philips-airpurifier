@@ -17,12 +17,12 @@ Control compatible Philips air purifiers, humidifiers, fans, and heaters from Ho
 
 ## Installation
 
-You need **Home Assistant 2026.9.0 or later** and a [supported Philips device](#supported-devices) that Home Assistant can reach over your local network. Some firmware versions disable local CoAP or stop responding to it intermittently. If local control is a purchase requirement, verify the firmware or buy from a seller with a return policy.
+You need **Home Assistant 2026.11.0 or later** and a [supported Philips device](#supported-devices) that Home Assistant can reach over your local network. Some firmware versions disable local CoAP or stop responding to it intermittently. If local control is a purchase requirement, verify the firmware or buy from a seller with a return policy.
 
 <!-- ha-marketplace:exclude-start -->
 ### Install from Marketplace
 
-[Marketplace](https://www.home-assistant.io/integrations/marketplace/) is built into Home Assistant 2026.11 and later. Existing HACS installations migrate automatically when you upgrade. For Home Assistant 2026.9 or 2026.10, see [manual installation](#install-manually).
+[Marketplace](https://www.home-assistant.io/integrations/marketplace/) is built into Home Assistant 2026.11 and later. Existing HACS installations migrate automatically when you upgrade.
 
 [![Open Philips AirPurifier in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tinkerologie&repository=ha-philips-airpurifier&category=integration)
 

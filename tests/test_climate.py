@@ -26,7 +26,6 @@ from homeassistant.components.climate import (
     DOMAIN as CLIMATE_DOMAIN,
     SWING_OFF,
     SWING_ON,
-    ClimateEntity,
     HVACMode,
 )
 from homeassistant.config_entries import ConfigEntryState
@@ -612,14 +611,13 @@ async def test_climate_temperatures_follow_device_updates(
 
 
 def test_climate_provides_only_the_temperature_api_home_assistant_reads() -> None:
-    """Test the heater provides the native temperature members, and the old ones only before 2026.11."""
-    native_api = hasattr(ClimateEntity, "native_target_temperature")
+    """Test the heater provides only the native temperature members (HA 2026.11+)."""
     members = vars(PhilipsHeater)
 
     assert "_attr_native_temperature_unit" in members
     assert {"native_target_temperature", "native_current_temperature"} <= members.keys()
     for legacy in ("_attr_temperature_unit", "target_temperature", "current_temperature"):
-        assert (legacy in members) is not native_api
+        assert legacy not in members
 
 
 async def test_climate_is_on(

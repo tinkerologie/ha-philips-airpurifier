@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-FLOOR = "2026.9.0"
+FLOOR = "2026.11.0"
 TARGET = "2026.11.1"
 LEGACY = "pytest-homeassistant-custom-component"
 OFFICIAL = "pytest-homeassistant"
@@ -24,14 +24,15 @@ OFFICIAL = "pytest-homeassistant"
     [
         ("valid", "HA version sync OK"),
         ("floor", "Minimum test version must equal the HACS support floor"),
+        ("min_plugin_pin", "The minimum pytest plugin pin must match HA"),
         ("lock", "Locked homeassistant must match development HA"),
         ("old_target", "is below supported minimum"),
         ("plugin_lock", "Locked pytest-homeassistant must match development HA"),
         ("plugin_pin", "The development pytest plugin pin must match HA"),
         ("legacy_lock", "The legacy pytest plugin must be absent from the development lock"),
         ("legacy_dev", "Development dependencies must use only the official pytest plugin"),
-        ("official_min", "Minimum test requirements must use only the legacy pytest plugin"),
-        ("missing_legacy", "Expected one exact pin for pytest-homeassistant-custom-component"),
+        ("legacy_min", "Minimum test requirements must use only the official pytest plugin"),
+        ("missing_official_min", "Expected one exact pin for pytest-homeassistant"),
     ],
 )
 def test_ha_version_sync(tmp_path: Path, case: str, message: str) -> None:
@@ -43,13 +44,14 @@ def test_ha_version_sync(tmp_path: Path, case: str, message: str) -> None:
     (tmp_path / "hacs.json").write_text(json.dumps({"homeassistant": FLOOR}))
 
     minimum = [f"homeassistant=={TARGET if case == 'floor' else FLOOR}"]
-    if case != "missing_legacy":
+    if case != "missing_official_min":
+        min_plugin = TARGET if case == "min_plugin_pin" else FLOOR
+        minimum.append(f"{OFFICIAL}=={min_plugin}")
+    if case == "legacy_min":
         minimum.append(f"{LEGACY}==0.13.363")
-    if case == "official_min":
-        minimum.append(f"{OFFICIAL}=={TARGET}")
     (tmp_path / "requirements_test_min.txt").write_text("\n".join(minimum))
 
-    target = "2026.8.0" if case == "old_target" else TARGET
+    target = "2026.10.0" if case == "old_target" else TARGET
     plugin_target = FLOOR if case == "plugin_pin" else target
     dev = [f"homeassistant=={target}", f"{OFFICIAL}=={plugin_target}"]
     if case == "legacy_dev":
@@ -81,8 +83,8 @@ def _installed_version(installed: dict[str, str], name: str) -> str:
 @pytest.mark.parametrize(
     ("installed", "message"),
     [
-        ({"homeassistant": TARGET, LEGACY: "0.13.363"}, "does not match the pinned requirements"),
-        ({"homeassistant": FLOOR, LEGACY: "0.13.363", OFFICIAL: TARGET}, "contains the official pytest plugin"),
+        ({"homeassistant": TARGET, OFFICIAL: FLOOR}, "does not match the pinned requirements"),
+        ({"homeassistant": FLOOR, OFFICIAL: FLOOR, LEGACY: "0.13.363"}, "contains the legacy pytest plugin"),
     ],
 )
 def test_minimum_environment_rejects_mismatched_packages(installed: dict[str, str], message: str) -> None:
@@ -94,9 +96,9 @@ def test_minimum_environment_rejects_mismatched_packages(installed: dict[str, st
         runpy.run_path(str(ROOT / "script/.lib/test_minimum.py"))
 
 
-def test_minimum_environment_runs_legacy_suite_without_official_plugin() -> None:
+def test_minimum_environment_runs_official_suite_without_legacy_plugin() -> None:
     """Run coverage-enabled tests when the minimum environment is valid."""
-    installed = {"homeassistant": FLOOR, LEGACY: "0.13.363"}
+    installed = {"homeassistant": FLOOR, OFFICIAL: FLOOR}
     with (
         patch("importlib.metadata.version", side_effect=partial(_installed_version, installed)),
         patch("subprocess.run") as check_dependencies,
