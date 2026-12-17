@@ -9,6 +9,9 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Fixed
 
+- Replaced deprecated Home Assistant constants `ATTR_STATE_CLASS`, `ATTR_BRIGHTNESS`,
+  and `ATTR_EFFECT` with `SensorEntityCapabilityAttribute.STATE_CLASS` and
+  `LightServiceArgument` (with fallback for Home Assistant 2026.9) (#236).
 - Push-only models with a status nudge (e.g. HU1509/HU1510/HU4209) no longer mark
   all entities unavailable during the 30-minute watchdog reconnect when the device
   has simply been quiet; the last-known state is kept until the nudge confirms the
