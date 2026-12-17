@@ -138,13 +138,9 @@ async def test_setup_persists_nudge_resting_values_on_change(hass: HomeAssistant
             "custom_components.philips_airpurifier.coordinator.PhilipsAirPurifierCoordinator._start_observing",
         ),
         patch(
-            "custom_components.philips_airpurifier.coordinator.async_fetch_status_with_nudge",
-            AsyncMock(return_value=status.copy()),
+            "custom_components.philips_airpurifier.coordinator.async_open_client_with_nudge",
+            AsyncMock(return_value=(status.copy(), client)),
         ) as nudge_fetch,
-        patch(
-            "custom_components.philips_airpurifier.coordinator.async_create_client",
-            AsyncMock(return_value=client),
-        ),
     ):
         mock_client_cls.create = AsyncMock(return_value=client)
         await hass.config_entries.async_setup(entry.entry_id)
@@ -199,13 +195,9 @@ async def test_setup_watchdog_disabled_nudge_uses_persisted_not_cached_status(ha
             "custom_components.philips_airpurifier.coordinator.PhilipsAirPurifierCoordinator._start_observing",
         ),
         patch(
-            "custom_components.philips_airpurifier.coordinator.async_fetch_status_with_nudge",
-            AsyncMock(return_value={**cached, "D03105": 0}),
+            "custom_components.philips_airpurifier.coordinator.async_open_client_with_nudge",
+            AsyncMock(return_value=({**cached, "D03105": 0}, client)),
         ) as nudge_fetch,
-        patch(
-            "custom_components.philips_airpurifier.coordinator.async_create_client",
-            AsyncMock(return_value=client),
-        ),
     ):
         mock_client_cls.create = AsyncMock(return_value=client)
         await hass.config_entries.async_setup(entry.entry_id)
@@ -241,12 +233,8 @@ async def test_setup_without_stored_nudge_values_persists_first_observation(hass
             "custom_components.philips_airpurifier.coordinator.PhilipsAirPurifierCoordinator._start_observing",
         ),
         patch(
-            "custom_components.philips_airpurifier.coordinator.async_fetch_status_with_nudge",
-            AsyncMock(return_value=status.copy()),
-        ),
-        patch(
-            "custom_components.philips_airpurifier.coordinator.async_create_client",
-            AsyncMock(return_value=client),
+            "custom_components.philips_airpurifier.coordinator.async_open_client_with_nudge",
+            AsyncMock(return_value=(status.copy(), client)),
         ),
         patch.object(
             hass.config_entries, "async_update_entry", wraps=hass.config_entries.async_update_entry

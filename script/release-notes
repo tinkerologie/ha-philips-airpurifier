@@ -83,10 +83,10 @@ require_command gh "https://cli.github.com/"
 commit_should_skip() {
     local body
     body=$(git show -s --format=%B "$1" 2>/dev/null || true)
-    if printf "%s\n" "$body" | grep -Eiq '^[[:space:]]*release[ -]notes:[[:space:]]*skip([[:space:]]|$)'; then
+    if grep -Eiq '^[[:space:]]*release[ -]notes:[[:space:]]*skip([[:space:]]|$)' <<<"$body"; then
         return 0
     fi
-    if printf "%s\n" "$body" | grep -Eiq '^[[:space:]]*user-impact:[[:space:]]*none([[:space:]]|$)'; then
+    if grep -Eiq '^[[:space:]]*user-impact:[[:space:]]*none([[:space:]]|$)' <<<"$body"; then
         return 0
     fi
     return 1

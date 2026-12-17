@@ -6,7 +6,7 @@ from datetime import timedelta
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
-from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorEntity
+from homeassistant.components.sensor import SensorEntity, SensorEntityCapabilityAttribute
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     CONF_ENTITY_CATEGORY,
@@ -67,7 +67,7 @@ class PhilipsSensor(PhilipsAirPurifierEntity, SensorEntity):  # pyright: ignore[
         super().__init__(coordinator)
 
         self._description = SENSOR_TYPES[kind]
-        self._attr_state_class = self._description.get(ATTR_STATE_CLASS)
+        self._attr_state_class = self._description.get(SensorEntityCapabilityAttribute.STATE_CLASS)
         self._attr_device_class = self._description.get(ATTR_DEVICE_CLASS)
         self._attr_entity_category = self._description.get(CONF_ENTITY_CATEGORY)
         self._attr_translation_key = self._description.get(FanAttributes.LABEL)
