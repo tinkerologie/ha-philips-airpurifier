@@ -55,11 +55,13 @@ minimum = [
 ]
 official = "pytest-homeassistant"
 legacy = "pytest-homeassistant-custom-component"
-if official in requirement_names(minimum):
-    raise SystemExit("Minimum test requirements must use only the legacy pytest plugin")
-pinned_version(minimum, legacy)
-if version(pinned_version(minimum, "homeassistant")) != version(hacs_min):
+if legacy in requirement_names(minimum):
+    raise SystemExit("Minimum test requirements must use only the official pytest plugin")
+min_ha = pinned_version(minimum, "homeassistant")
+if version(min_ha) != version(hacs_min):
     raise SystemExit("Minimum test version must equal the HACS support floor")
+if pinned_version(minimum, official) != min_ha:
+    raise SystemExit(f"The minimum pytest plugin pin must match HA {min_ha}")
 
 project = tomllib.loads(Path("pyproject.toml").read_text())
 dev = project["project"]["optional-dependencies"]["dev"]

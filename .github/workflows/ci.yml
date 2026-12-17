@@ -195,7 +195,7 @@ jobs:
 
   minimum-version:
     timeout-minutes: 30
-    name: Home Assistant 2026.9 minimum
+    name: Home Assistant 2026.11 minimum
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the repository

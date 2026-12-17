@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from .const import MOCK_STATUS_GEN1, TEST_DEVICE_ID, TEST_HOST, TEST_MODEL, TEST_NAME
 from .fixtures.deprecations import HANDLER as DEPRECATION_REPORTS
 
-from tests.harness import USING_LEGACY_HARNESS, MockConfigEntry, mock_component
+from tests.harness import MockConfigEntry, mock_component
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -116,13 +116,6 @@ def mock_coap_client_config_flow() -> Generator[AsyncMock]:
         mock_setup_client_cls.return_value = client
 
         yield client
-
-
-if USING_LEGACY_HARNESS:
-
-    @pytest.fixture(autouse=True)
-    def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-        """Enable custom integrations on the minimum Home Assistant release."""
 
 
 @pytest.fixture

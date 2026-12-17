@@ -26,11 +26,6 @@ _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
 
-# Home Assistant 2026.11 reads temperatures from the native_* members and logs a
-# deprecation for the old ones, which stop working in 2027.11. Older releases
-# only read the old ones.
-_HAS_NATIVE_TEMPERATURE_API = hasattr(ClimateEntity, "native_target_temperature")
-
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -109,20 +104,6 @@ class PhilipsHeater(PhilipsAirPurifierEntity, ClimateEntity):  # pyright: ignore
         if isinstance(value, int | float):
             return value / 10
         return None
-
-    # Delete this block once the minimum Home Assistant version is 2026.11.
-    if not TYPE_CHECKING and not _HAS_NATIVE_TEMPERATURE_API:  # pragma: no cover
-        _attr_temperature_unit: str = UnitOfTemperature.CELSIUS
-
-        @property
-        def target_temperature(self) -> float | None:
-            """Return the target temperature."""
-            return self.native_target_temperature
-
-        @property
-        def current_temperature(self) -> float | None:
-            """Return the current temperature."""
-            return self.native_current_temperature
 
     @property
     def hvac_mode(self) -> HVACMode | None:  # pragma: no cover  # pyright: ignore[reportIncompatibleVariableOverride]

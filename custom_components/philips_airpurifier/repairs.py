@@ -2,19 +2,12 @@
 
 from __future__ import annotations
 
-from inspect import signature
 import logging
 from typing import TYPE_CHECKING, Any
 
 from philips_airctrl import CoAPClient
 
-from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
-
-try:
-    from homeassistant.components.repairs import RepairsFlowResult
-except ImportError:  # pragma: no cover
-    from homeassistant.data_entry_flow import FlowResult as RepairsFlowResult  # type: ignore[no-redef]
-
+from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow, RepairsFlowResult
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
@@ -28,8 +21,6 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 _CONNECTIVITY_ISSUE = "connectivity_issue"
 _FILTER_ISSUE = "filter_replacement_warning"
-# Remove the compatibility check once Home Assistant 2026.11 is the minimum.
-_HAS_ISSUE_CONFIG_ENTRY_ID = "config_entry_id" in signature(ir.async_create_issue).parameters
 
 
 def _entry_issue_id(issue: str, entry_id: str | None) -> str:
@@ -413,7 +404,7 @@ def async_create_issue(
     **kwargs: Any,
 ) -> None:
     """Create a repair issue and attach its entry on supported releases."""
-    ownership = {"config_entry_id": config_entry_id} if _HAS_ISSUE_CONFIG_ENTRY_ID and config_entry_id else {}
+    ownership = {"config_entry_id": config_entry_id} if config_entry_id else {}
     ir.async_create_issue(
         hass,
         DOMAIN,

@@ -7,6 +7,12 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** Raised the minimum supported Home Assistant version from `2026.9.0` to
+  `2026.11.0` and removed pre-2026.11 compatibility shims (`climate`, `light`, `repairs`)
+  and legacy `pytest-homeassistant-custom-component` test harness support (#243).
+
 ### Fixed
 
 - `philips_airpurifier.filter_reset` now supports Gen2 (`D05-13`/`D05-07`) and Gen3
