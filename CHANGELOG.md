@@ -9,6 +9,8 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Changed
 
+- Updated GitHub Actions workflow dependencies (`astral-sh/setup-uv`, `actions/setup-node`, and
+  shared `tinkerologie/.github` reusable workflows) (#250).
 - Modernized coordinator event-loop access (`self.hass.loop` instead of deprecated
   `asyncio.get_event_loop()`), bumped `philips-airctrl` to `1.6.1` (100% `pyright --verifytypes`
   completeness + `--coap-transport` support), documented options, actions, use cases, examples,
