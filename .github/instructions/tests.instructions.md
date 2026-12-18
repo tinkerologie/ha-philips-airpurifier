@@ -26,6 +26,7 @@ tests/
 - One test file per module/feature
 - Named `test_*.py`
 - Use fixtures from `conftest.py`
+- For single-file runs use `./script/test tests/test_<module>.py --no-cov`; for coverage run `./script/test --cov` on the full suite (passing a custom `--cov=<module>` flag pre-imports the module before Home Assistant fixtures initialize).
 
 ## Pytest Markers
 

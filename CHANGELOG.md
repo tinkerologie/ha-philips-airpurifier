@@ -7,6 +7,13 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+### Changed
+
+- Updated `script/setup/bootstrap` to use `uv sync --all-extras` and `.gitignore` to ignore `.venv`
+  symlinks, enabled Ruff `BLE`/`RUF100`/`TID251` (banning `asyncio.get_event_loop`), updated
+  `PR Governance` so bot-authored PRs conclude `success` instead of `skipped`, fixed stale
+  identifiers in `GEMINI.md`, and pruned `AGENTS.md` to fit cleanly in context (#252).
+
 ## [2026.12.0] - 2026-12-18
 
 ### Changed

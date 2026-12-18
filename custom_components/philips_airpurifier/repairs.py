@@ -127,7 +127,7 @@ class ConnectivityRepairFlow(RepairsFlow):
                         data={"result": "connectivity_restored", "host": host},
                     )
 
-                except Exception as ex:
+                except Exception as ex:  # noqa: BLE001 - connectivity probe may fail with any CoAP/network error
                     _LOGGER.debug("Connectivity test failed for %s: %s", host, ex)
                     continue
 
@@ -315,7 +315,7 @@ class ConfigurationMigrationFlow(RepairsFlow):
                             self.hass.config_entries.async_update_entry(entry, data=new_data)
                             migrated_entries.append(entry.entry_id)
 
-                    except Exception as ex:
+                    except Exception as ex:  # noqa: BLE001 - isolate per-entry migration failures
                         _LOGGER.warning("Failed to migrate config for %s: %s", entry.title, ex)
 
             return self.async_create_entry(

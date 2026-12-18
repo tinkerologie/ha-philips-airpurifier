@@ -29,16 +29,15 @@ jobs:
   validate-template-and-issues:
     timeout-minutes: 10
     name: PR Governance
-    if: "!endsWith(github.event.pull_request.user.login, '[bot]')"
 
     runs-on: ubuntu-latest
     outputs:
       errors: ${{ steps.governance.outputs.errors }}
       skipped: ${{ steps.governance.outputs.skipped }}
-    # Exempt PRs *authored* by bots (Dependabot, Renovate). Do not key this on
-    # github.actor: CodeRabbit editing a PR description fires an `edited` event
-    # whose actor is a bot, and a skipped run would replace an earlier failure
-    # with a passing check.
+    # Exempt PRs *authored* by bots (Dependabot, Renovate) inside the step so
+    # the required PR Governance check concludes `success` instead of `skipped`
+    # on bot PRs. Do not key this on github.actor: a bot editing a human PR
+    # description fires an `edited` event whose actor is a bot.
     steps:
       - id: governance
         name: Enforce PR template completion, issue linking, and HA standards
@@ -49,6 +48,12 @@ jobs:
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const errors = [];
+
+            if (context.payload.pull_request.user.login.endsWith("[bot]")) {
+              core.setOutput("skipped", "bot");
+              core.info("Skipping PR governance checks on bot-authored PR.");
+              return;
+            }
 
             if (context.payload.pull_request.draft) {
               core.setOutput("skipped", "draft");
@@ -357,7 +362,7 @@ jobs:
       vars.TINKER_BOT_CLIENT_ID != '' &&
       needs.validate-template-and-issues.result != 'skipped' &&
       needs.validate-template-and-issues.result != 'cancelled' &&
-      needs.validate-template-and-issues.outputs.skipped != 'draft'
+      needs.validate-template-and-issues.outputs.skipped == ''
     permissions:
       issues: write
       pull-requests: write

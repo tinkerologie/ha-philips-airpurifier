@@ -16,7 +16,7 @@ dist/
 */dist/*
 
 # Python virtual environments
-.venv/
+.venv
 .local/
 .env
 

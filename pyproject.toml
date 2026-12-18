@@ -62,13 +62,19 @@ target-version = "py314"
 [tool.ruff.lint]
 select = [
     "B",
+    "BLE",
     "E",
     "F",
     "I",
+    "RUF100",
     "S",
+    "TID251",
     "UP",
     "W",
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"asyncio.get_event_loop".msg = "Use hass.loop or asyncio.get_running_loop() instead of deprecated asyncio.get_event_loop()."
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101"]
