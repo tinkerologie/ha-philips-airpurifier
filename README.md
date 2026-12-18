@@ -80,10 +80,12 @@ Home Assistant identifies the model during setup. If the IP address changes and 
 
 Open **Settings → Devices & services**, select **Philips AirPurifier**, and choose **Configure** on a device entry to adjust watchdog behavior.
 
-| Option                  | Default | Description                                                                                                                                              |
-| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Enable update watchdog  | `true`  | Reconnect automatically when the device stops pushing updates for longer than the watchdog interval. Disable to rely solely on passive CoAP observation. |
-| Missed package count    | `3`     | Number of missed CoAP update intervals (`1` to `20`) before the watchdog triggers a reconnect. Increase if your device is quiet in standby.              |
+| Option                 | Default        | Description                                                                                                                                              |
+| ---------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enable update watchdog | `true`         | Reconnect automatically when the device stops pushing updates for longer than the watchdog interval. Disable to rely solely on passive CoAP observation. |
+| Missed package count   | `3` (fallback) | Number of missed CoAP update intervals (`1` to `20`) before the watchdog triggers a reconnect. `AC3039` defaults to `10` unless overridden.              |
+
+Models that use a status nudge (`AMF870`, `CX5120`, `CX7550`, `HU1509`, `HU1510`, and `HU4209/00`) always use a fixed 30-minute watchdog interval, so changing **Missed package count** has no effect on them.
 
 ### Remove the integration
 
