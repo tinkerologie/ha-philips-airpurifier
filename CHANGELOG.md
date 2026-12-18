@@ -9,6 +9,11 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Changed
 
+- Modernized coordinator event-loop access (`self.hass.loop` instead of deprecated
+  `asyncio.get_event_loop()`), bumped `philips-airctrl` to `1.6.1` (100% `pyright --verifytypes`
+  completeness + `--coap-transport` support), documented options, actions, use cases, examples,
+  and removal instructions in `README.md`, and completed all Bronze/Silver/Gold/Platinum rules
+  in `quality_scale.yaml` (#248).
 - Updated `philips-airctrl` dependency from `1.5.1` to `1.6.0` (includes upstream
   observation renewal stability fix `tinkerologie/philips-airctrl#67`) (#246).
 - **Breaking:** Raised the minimum supported Home Assistant version from `2026.9.0` to

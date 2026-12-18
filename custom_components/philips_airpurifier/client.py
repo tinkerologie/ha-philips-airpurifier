@@ -179,7 +179,7 @@ async def async_open_client_with_nudge(
                 result["status"] = status
                 received.set()
                 return
-        except Exception as ex:  # noqa: BLE001
+        except Exception as ex:  # noqa: BLE001 - observe stream may end with any CoAP/network error
             _LOGGER.debug("Nudge: observe stream for %s ended before a push: %s", host, ex)
 
     watch_task = asyncio.create_task(_watch())
@@ -195,7 +195,7 @@ async def async_open_client_with_nudge(
                     async with asyncio.timeout(_NUDGE_WRITE_TIMEOUT):
                         acknowledged = await client.set_control_value(key, value)
                     resting_write_acknowledged = acknowledged is True
-                except Exception as ex:  # noqa: BLE001
+                except Exception as ex:  # noqa: BLE001 - control write may fail with any CoAP/network error
                     resting_write_acknowledged = False
                     _LOGGER.debug(
                         "Nudge: write %s=%s failed on attempt %d for %s (%s: %s)",

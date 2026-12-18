@@ -145,7 +145,7 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """
         try:
             info = await async_fetch_device_info(host)
-        except Exception as ex:  # noqa: BLE001
+        except Exception as ex:  # noqa: BLE001 - device info probe may fail with any CoAP/network error
             _LOGGER.debug("Could not read sys/dev/info from %s: %s", host, ex)
             return None
 
@@ -164,7 +164,7 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 status_timeout=30,
                 create_client=CoAPClient.create,
             )
-        except Exception as ex:  # noqa: BLE001
+        except Exception as ex:  # noqa: BLE001 - nudge fallback may fail with any CoAP/network error
             _LOGGER.warning("Nudge-based status read failed for %s: %s", host, ex)
             return None
 

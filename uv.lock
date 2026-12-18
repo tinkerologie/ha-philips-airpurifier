@@ -1065,7 +1065,7 @@ requires-dist = [
     { name = "codespell", marker = "extra == 'dev'" },
     { name = "homeassistant", marker = "extra == 'dev'", specifier = "==2026.11.1" },
     { name = "infrared-protocols", marker = "extra == 'dev'" },
-    { name = "philips-airctrl", specifier = "==1.6.0" },
+    { name = "philips-airctrl", specifier = "==1.6.1" },
     { name = "pyright", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pytest-asyncio", marker = "extra == 'dev'" },
@@ -1600,7 +1600,7 @@ wheels = [
 
 [[package]]
 name = "philips-airctrl"
-version = "1.6.0"
+version = "1.6.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiocoap" },
@@ -1611,9 +1611,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "tabulate" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2b/8b/136566a3ec4ea6f243e63aa27a39218b5cb816403c9a9652a98b740248e1/philips_airctrl-1.6.0.tar.gz", hash = "sha256:983e7ff11b1f59a82d18bf44a24707faa454fb82f39d921763e6acac44f09cb7", size = 140857, upload-time = "2026-12-17T22:57:45.493Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6d/1e/f79b0e9b8afbf3f112bb0ece2ca5dd84e6fd24a3f84820aea176c41ab9c6/philips_airctrl-1.6.1.tar.gz", hash = "sha256:4071d5e6d6bb8de2d207072466d3318a067f0fa9559d7d4f79f80ad7bf2e3320", size = 142926, upload-time = "2026-12-17T23:56:37.913Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/52/7b/e32574045ee19595b70d22abf524a9677a85b7e70232b877cbf2947cad6b/philips_airctrl-1.6.0-py3-none-any.whl", hash = "sha256:afd2221d77590438fc1db8dab1da380ce1cf40eee0b2bc00347d294f28b688f9", size = 33054, upload-time = "2026-12-17T22:57:44.14Z" },
+    { url = "https://files.pythonhosted.org/packages/13/6e/a28d15c08c4ea3f202c4536f8943d651e861955b8c4760eb701451165f6f/philips_airctrl-1.6.1-py3-none-any.whl", hash = "sha256:c034140a6945771aaae5e73518d78b5497b98cbf18b317f9854c633c8d4522d6", size = 34281, upload-time = "2026-12-17T23:56:36.648Z" },
 ]
 
 [[package]]
