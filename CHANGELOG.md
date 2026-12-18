@@ -7,20 +7,22 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+## [2026.12.0] - 2026-12-18
+
 ### Changed
 
-- Updated GitHub Actions workflow dependencies (`astral-sh/setup-uv`, `actions/setup-node`, and
-  shared `tinkerologie/.github` reusable workflows) (#250).
-- Modernized coordinator event-loop access (`self.hass.loop` instead of deprecated
-  `asyncio.get_event_loop()`), bumped `philips-airctrl` to `1.6.1` (100% `pyright --verifytypes`
-  completeness + `--coap-transport` support), documented options, actions, use cases, examples,
-  and removal instructions in `README.md`, and completed all Bronze/Silver/Gold/Platinum rules
-  in `quality_scale.yaml` (#248).
-- Updated `philips-airctrl` dependency from `1.5.1` to `1.6.0` (includes upstream
-  observation renewal stability fix `tinkerologie/philips-airctrl#67`) (#246).
 - **Breaking:** Raised the minimum supported Home Assistant version from `2026.9.0` to
   `2026.11.0` and removed pre-2026.11 compatibility shims (`climate`, `light`, `repairs`)
   and legacy `pytest-homeassistant-custom-component` test harness support (#243).
+- Updated `philips-airctrl` dependency from `1.5.1` to `1.6.1` (includes upstream
+  observation renewal stability fix `tinkerologie/philips-airctrl#67`, optional CoAP
+  transport selection `#56`, and 100% `pyright --verifytypes` completeness `#73`) (#246, #248).
+- Modernized coordinator event-loop access (`self.hass.loop` instead of deprecated
+  `asyncio.get_event_loop()`), documented options, actions, use cases, examples, and
+  removal instructions in `README.md`, and completed all Bronze/Silver/Gold/Platinum rules
+  in `quality_scale.yaml` (#248).
+- Updated GitHub Actions workflow dependencies (`astral-sh/setup-uv`, `actions/setup-node`, and
+  shared `tinkerologie/.github` reusable workflows) (#250).
 
 ### Fixed
 
@@ -38,7 +40,7 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
   (`D0520D`/`D05207`, `D0540E`/`D05408`) filter keys in addition to Gen1 keys (#234).
 - Replaced deprecated Home Assistant constants `ATTR_STATE_CLASS`, `ATTR_BRIGHTNESS`,
   and `ATTR_EFFECT` with `SensorEntityCapabilityAttribute.STATE_CLASS` and
-  `LightServiceArgument` (with fallback for Home Assistant 2026.9) (#236).
+  `LightServiceArgument` (#236, #243).
 - Push-only models with a status nudge (e.g. HU1509/HU1510/HU4209) no longer mark
   all entities unavailable during the 30-minute watchdog reconnect when the device
   has simply been quiet; the last-known state is kept until the nudge confirms the
@@ -429,7 +431,14 @@ Latest release prior to this changelog being introduced. See the
 [GitHub releases](https://github.com/tinkerologie/ha-philips-airpurifier/releases)
 for the history of earlier versions.
 
-[Unreleased]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.10.1...HEAD
+[Unreleased]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.12.0...HEAD
+[2026.12.0]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.11.2...v2026.12.0
+[2026.11.2]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.11.1...v2026.11.2
+[2026.11.1]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.11.0...v2026.11.1
+[2026.11.0]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.10.4...v2026.11.0
+[2026.10.4]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.10.3...v2026.10.4
+[2026.10.3]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.10.2...v2026.10.3
+[2026.10.2]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.10.1...v2026.10.2
 [2026.10.1]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.10.0...v2026.10.1
 [2026.10.0]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.9.2...v2026.10.0
 [2026.9.2]: https://github.com/tinkerologie/ha-philips-airpurifier/compare/v2026.9.1...v2026.9.2
