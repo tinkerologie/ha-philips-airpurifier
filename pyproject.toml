@@ -21,10 +21,11 @@ dev = [
     # pre-commit-config version to avoid format drift between the two.
     "ruff==0.17.7",
     "pyright",
-    # Linting tools for script/yaml-check, script/spell-check and related
-    # scripts from the script/ toolchain.
+    # Linting tools for script/yaml-check, script/spell-check, pre-commit hooks,
+    # and related scripts from the script/ toolchain.
     "yamllint",
     "codespell",
+    "pre-commit",
     # Development follows a matched stable Home Assistant and official harness.
     # The supported minimum has its own pins in hacs.json and requirements_test_min.txt.
     "homeassistant==2026.11.1",
@@ -62,13 +63,19 @@ target-version = "py314"
 [tool.ruff.lint]
 select = [
     "B",
+    "BLE",
     "E",
     "F",
     "I",
+    "RUF100",
     "S",
+    "TID251",
     "UP",
     "W",
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"asyncio.get_event_loop".msg = "Use hass.loop or asyncio.get_running_loop() instead of deprecated asyncio.get_event_loop()."
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101"]

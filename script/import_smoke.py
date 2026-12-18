@@ -82,7 +82,7 @@ def run(package_dir: Path = PACKAGE_DIR) -> int:
             for name in names:
                 try:
                     importlib.import_module(name)
-                except Exception:
+                except Exception:  # noqa: BLE001 - capture any import error for smoke report
                     failures.append(f"import {name} failed:\n{traceback.format_exc()}")
     finally:
         logging.getLogger().removeHandler(handler)

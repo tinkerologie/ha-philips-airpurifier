@@ -191,7 +191,7 @@ def _pluralize(value: int, unit: str) -> str:
     return f"{value} {unit}{'s' if value != 1 else ''}"
 
 
-def _format_duration(hours: int, suffix: str) -> str:  # noqa: PLR0911  # pragma: no cover
+def _format_duration(hours: int, suffix: str) -> str:  # pragma: no cover
     """Format a duration in hours with the given suffix (e.g. 'remaining', 'capacity')."""
     if hours <= 0:
         return "Replace immediately"

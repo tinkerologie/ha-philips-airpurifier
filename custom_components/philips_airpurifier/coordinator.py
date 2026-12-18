@@ -449,7 +449,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except asyncio.CancelledError:
             reconnect = False
             raise
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - observe stream may end with any CoAP/network error
             _LOGGER.debug(
                 "Observation stream for %s ended (%s: %s), triggering reconnect",
                 self.host,

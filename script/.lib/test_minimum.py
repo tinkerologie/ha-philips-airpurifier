@@ -14,7 +14,7 @@ except PackageNotFoundError:
     pass
 else:
     raise SystemExit("Remove and recreate .local/ha-minimum-2026.11.0. It contains the legacy pytest plugin.")
-subprocess.run(["uv", "pip", "check", "--python", sys.executable], check=True)  # noqa: S603, S607
+subprocess.run(["uv", "pip", "check", "--python", sys.executable], check=True)  # noqa: S607
 print("Minimum compatibility environment: Home Assistant", version("homeassistant"), flush=True)
 raise SystemExit(
     pytest.main(["tests", "--cov=custom_components/philips_airpurifier", "--cov-report=term-missing", *sys.argv[1:]])

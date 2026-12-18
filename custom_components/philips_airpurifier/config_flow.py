@@ -391,7 +391,7 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 host_input = config_entry_data[CONF_HOST]
                 if not isinstance(host_input, str):
-                    raise InvalidHost  # noqa: TRY301  # pragma: no cover
+                    raise InvalidHost  # pragma: no cover
 
                 # Don't probe a device that is already configured at this
                 # host: the purifiers only serve a single CoAP client, so a

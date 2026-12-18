@@ -140,10 +140,10 @@ The integration registers two actions under the `philips_airpurifier` domain.
 
 Reset the device's filter life counters after cleaning or replacing a filter (supports Gen1, Gen2, and Gen3 models).
 
-| Field                        | Required | Default | Description                                                                                            |
-| ---------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| Field                        | Required | Default | Description                                                                                                   |
+| ---------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------- |
 | `filter_type`                | No       | `all`   | Filter counter to reset: `all`, `pre_filter`, `hepa_filter`, `active_carbon_filter`, or `nanoprotect_filter`. |
-| `reset_maintenance_schedule` | No       | `true`  | Reserved for compatibility with existing automations.                                                  |
+| `reset_maintenance_schedule` | No       | `true`  | Reserved for compatibility with existing automations.                                                         |
 
 Target any `fan` or `sensor` entity belonging to the purifier.
 
@@ -151,9 +151,9 @@ Target any `fan` or `sensor` entity belonging to the purifier.
 
 Enable or disable the physical button lock on the device.
 
-| Field     | Required | Description                                     |
-| --------- | -------- | ----------------------------------------------- |
-| `enabled` | Yes      | Set to `true` to enable or `false` to disable.  |
+| Field     | Required | Description                                    |
+| --------- | -------- | ---------------------------------------------- |
+| `enabled` | Yes      | Set to `true` to enable or `false` to disable. |
 
 Target any `fan` or `switch` entity belonging to the purifier.
 

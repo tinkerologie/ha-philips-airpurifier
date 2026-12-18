@@ -18,8 +18,7 @@
 #   ./script/test -v
 #   ./script/test --cov
 #   ./script/test --cov-html
-#   ./script/test --cov -k test_coordinator
-#   ./script/test tests/test_sensor.py
+#   ./script/test tests/test_sensor.py --no-cov   # Single-file runs: use --no-cov (custom --cov=<module> pre-imports before HA fixtures)
 
 set -euo pipefail
 

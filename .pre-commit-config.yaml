@@ -2,7 +2,7 @@ exclude: ^custom_components/philips_airpurifier/frontend/
 # Adapted from https://github.com/home-assistant/core/.pre-commit-config.yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.1
+    rev: v0.17.7
     hooks:
       - id: ruff-check
         args:
@@ -37,6 +37,9 @@ repos:
     rev: v1.37.1
     hooks:
       - id: yamllint
+        args:
+          - -c
+          - .yamllint.yml
   - repo: https://github.com/rbubley/mirrors-prettier
     rev: v3.6.2
     hooks:
