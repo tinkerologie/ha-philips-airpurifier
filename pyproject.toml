@@ -21,10 +21,11 @@ dev = [
     # pre-commit-config version to avoid format drift between the two.
     "ruff==0.17.7",
     "pyright",
-    # Linting tools for script/yaml-check, script/spell-check and related
-    # scripts from the script/ toolchain.
+    # Linting tools for script/yaml-check, script/spell-check, pre-commit hooks,
+    # and related scripts from the script/ toolchain.
     "yamllint",
     "codespell",
+    "pre-commit",
     # Development follows a matched stable Home Assistant and official harness.
     # The supported minimum has its own pins in hacs.json and requirements_test_min.txt.
     "homeassistant==2026.11.1",
