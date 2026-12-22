@@ -20,7 +20,7 @@ All AI coding assistants MUST follow this workflow on `tinkerologie/ha-philips-a
 - **Domain:** `philips_airpurifier` (`DOMAIN` in `const.py`)
 - **Title:** Philips AirPurifier (`manifest.json`)
 - **Class prefix:** `PhilipsAirPurifier`
-- **Minimum HA:** `2026.11.0` (Python 3.14.2+, managed with `uv`)
+- **Minimum HA:** `2026.12.0` (Python 3.14.2+, managed with `uv`)
 - **Communication:** Local push over CoAP via `philips-airctrl` (`CoAPClient.observe_status()` + watchdog).
 - **Config entry data:** Stored on `entry.runtime_data` (`PhilipsAirPurifierConfigEntry`). Never use `hass.data[DOMAIN]`.
 - **Device models:** Data-driven in `device_models.py` (`DEVICE_MODELS` → `DeviceModelConfig` in `model.py`) across 3 API generations (Gen1: `pwr`/`om`, Gen2: `D01-XX`/`D03-XX`, Gen3: `D01SXX`/`D03XXX`). Add or change models in data, not subclasses.
@@ -44,7 +44,7 @@ Always use the repository scripts rather than raw `hass` or `pytest` commands:
 - `./script/check` — Full static validation (`type-check` + `lint-check` + `spell-check` + local `hassfest`)
 - `./script/type-check` / `./script/python-check` / `./script/yaml-check` / `./script/shell-check` / `./script/spell-check` / `./script/ha-version-sync`
 - `./script/test --cov` — Full test suite with 100% coverage enforcement (use `./script/test tests/test_<mod>.py --no-cov` for single-file runs; passing `--cov=<mod>` pre-imports the module before HA fixtures initialize)
-- `./script/test-minimum` — Full test suite on the minimum supported HA version (`2026.11.0`)
+- `./script/test-minimum` — Full test suite on the minimum supported HA version (`2026.12.0`)
 - `./script/develop` — Run local Home Assistant instance (logs in `config/home-assistant.log`)
 - Optional local deployment config (if present, gitignored): `.local/deploy.env`
 

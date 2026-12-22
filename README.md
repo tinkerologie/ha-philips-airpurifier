@@ -17,7 +17,7 @@ Control compatible Philips air purifiers, humidifiers, fans, and heaters from Ho
 
 ## Installation
 
-You need **Home Assistant 2026.11.0 or later** and a [supported Philips device](#supported-devices) that Home Assistant can reach over your local network. Some firmware versions disable local CoAP or stop responding to it intermittently. If local control is a purchase requirement, verify the firmware or buy from a seller with a return policy.
+You need **Home Assistant 2026.12.0 or later** and a [supported Philips device](#supported-devices) that Home Assistant can reach over your local network. Some firmware versions disable local CoAP or stop responding to it intermittently. If local control is a purchase requirement, verify the firmware or buy from a seller with a return policy.
 
 <!-- ha-marketplace:exclude-start -->
 

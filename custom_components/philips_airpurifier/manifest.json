@@ -1,10 +1,16 @@
 {
   "domain": "philips_airpurifier",
   "name": "Philips AirPurifier",
+  "categories": [
+    "climate.air_purifiers_humidifiers"
+  ],
   "codeowners": [
     "@ruaan-deysel"
   ],
   "config_flow": true,
+  "connectivity": [
+    "network"
+  ],
   "dependencies": [
     "frontend",
     "http"

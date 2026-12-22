@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Mapping
 import contextlib
 import logging
+import time
 from typing import TYPE_CHECKING, Any
 
 from philips_airctrl import CoAPClient
@@ -62,6 +63,8 @@ WATCHDOG_MIN_SLEEP = 1
 class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinator to manage data from Philips AirPurifier via CoAP push."""
 
+    config_entry: PhilipsAirPurifierConfigEntry | None
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -76,7 +79,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         last_nudge_values: Mapping[str, Any] | None = None,
     ) -> None:
         """Initialize the coordinator."""
-        super().__init__(
+        super().__init__(  # pyright: ignore[reportUnknownMemberType]
             hass,
             _LOGGER,
             config_entry=config_entry,
@@ -107,14 +110,14 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._timeout: int = DEFAULT_TIMEOUT
         self._watchdog_task: asyncio.Task[None] | None = None
         self._last_update: float = 0.0
-        # Event-loop time of the last status the device itself sent; a completed
+        # Monotonic time of the last status the device itself sent; a completed
         # sync also advances _last_update, so this is what tells data apart.
         self._last_push: float | None = None
         # Set while the data is the stored status from setup, so a sync-only
         # reconnect does not present it as live.
         self._awaiting_first_push = False
         self._reconnect_delay: int = RECONNECT_INITIAL_DELAY
-        # Event-loop time at which the current reconnect task started, so a
+        # Monotonic time at which the current reconnect task started, so a
         # wedged reconnect can be told from a slow one. None when idle.
         self._reconnect_started: float | None = None
         self._device_available = True
@@ -141,7 +144,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Mark the device unavailable and log transition once."""
         if self._device_available:
             _LOGGER.warning("Device at %s became unavailable: %s", self.host, reason)
-            self._outage_started = self.hass.loop.time()
+            self._outage_started = time.monotonic()
             self._device_available = False
             self.last_update_success = False
             self.async_update_listeners()
@@ -331,7 +334,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         self.client = handoff_client
         self._timeout = DEFAULT_TIMEOUT
-        self._last_update = self._last_push = self.hass.loop.time()
+        self._last_update = self._last_push = time.monotonic()
         self._mark_available()
         self.async_set_updated_data(status)
 
@@ -354,7 +357,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # avoid registering a redundant observation (philips-airctrl >= 1.1.0).
             status, timeout = await asyncio.wait_for(self.client.get_status(observe=False), timeout=COAP_CALL_TIMEOUT)
             self._timeout = timeout
-            self._last_push = self.hass.loop.time()
+            self._last_push = time.monotonic()
             self._mark_available()
             return status
         except Exception as err:
@@ -416,8 +419,8 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Observe device status via CoAP push updates."""
         if generation is None:
             generation = self._observe_generation
-        loop = self.hass.loop
-        self._session_started = loop.time()
+        loop = asyncio.get_running_loop()
+        self._session_started = time.monotonic()
         # Diagnostic only: this never starts recovery on its own.
         first_push_check = loop.call_later(COAP_CALL_TIMEOUT, self._check_first_push, generation)
         reconnect = True
@@ -430,7 +433,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # watchdog runs.
             renew_interval = NUDGE_WATCHDOG_TIMEOUT if self._status_nudge_enabled else None
             async for status in self.client.observe_status(renew_interval=renew_interval):
-                now = loop.time()
+                now = time.monotonic()
                 if generation == self._observe_generation:
                     self._session_pushes += 1
                     if self._session_first_push is None:
@@ -475,15 +478,14 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         rather than for a fixed period, so an outage is detected about one
         interval after the device fell silent instead of up to two.
         """
-        loop = self.hass.loop
         triggered_at = 0.0
         while True:
             interval = self._watchdog_interval()
             reference = max(self._last_update, triggered_at)
-            remaining = interval - (loop.time() - reference) if reference > 0 else interval
+            remaining = interval - (time.monotonic() - reference) if reference > 0 else interval
             await asyncio.sleep(max(remaining, WATCHDOG_MIN_SLEEP))
             if self._last_update > 0:
-                now = loop.time()
+                now = time.monotonic()
                 elapsed = now - self._last_update
                 if elapsed > interval:
                     _LOGGER.info(
@@ -503,7 +505,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._shutting_down:
             return
         if self._reconnect_task is not None and not self._reconnect_task.done():
-            age = self.hass.loop.time() - self._reconnect_started if self._reconnect_started is not None else None
+            age = time.monotonic() - self._reconnect_started if self._reconnect_started is not None else None
             if age is None or age < RECONNECT_TASK_MAX:
                 return
             _LOGGER.warning(
@@ -522,7 +524,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._reconnect_retry_task.cancel()
             self._reconnect_retry_task = None
 
-        self._reconnect_started = self.hass.loop.time()
+        self._reconnect_started = time.monotonic()
         self._reconnect_task = self.hass.async_create_background_task(
             self._do_reconnect(),
             f"philips_airpurifier_reconnect_{self.host}",
@@ -548,7 +550,6 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _do_reconnect(self) -> None:
         """Perform the actual reconnect."""
-        loop = self.hass.loop
         self._reconnect_attempts += 1
         stage = "shutdown"
         try:
@@ -574,7 +575,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 # Push-only firmware answers a status read only when it pushes,
                 # but always answers the sync handshake, so a completed sync is
                 # the proof that the device is reachable.
-                self._last_update = loop.time()
+                self._last_update = time.monotonic()
                 outage_started = self._outage_started
                 if not self._awaiting_first_push:
                     self._mark_available()
@@ -588,7 +589,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "Reconnected to %s after %d attempt(s), unavailable for %d seconds",
                     self.host,
                     self._reconnect_attempts,
-                    int(loop.time() - outage_started),
+                    int(time.monotonic() - outage_started),
                 )
             self._reconnect_attempts = 0
             self._consecutive_reconnect_failures = 0
@@ -619,7 +620,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def connection_diagnostics(self) -> dict[str, Any]:
         """Return a snapshot of the connection lifecycle for diagnostics."""
-        now = self.hass.loop.time()
+        now = time.monotonic()
 
         def age(started: float | None) -> float | None:
             return round(now - started, 1) if started else None
@@ -665,7 +666,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
 
         if not self._update_watchdog_enabled and self.data:
-            self._last_update = self.hass.loop.time()
+            self._last_update = time.monotonic()
             self._mark_available()
             self._start_observing()
             return
@@ -676,7 +677,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # stream started below, so don't register a second observation here.
             status, timeout = await asyncio.wait_for(self.client.get_status(observe=False), timeout=COAP_CALL_TIMEOUT)
             self._timeout = timeout
-            self._last_push = self.hass.loop.time()
+            self._last_push = time.monotonic()
             self._mark_available()
             self.async_set_updated_data(status)
             _LOGGER.debug("First refresh completed for %s", self.host)
@@ -694,9 +695,9 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.last_update_success = False
             self._device_available = False
             self._awaiting_first_push = True
-            self._outage_started = self.hass.loop.time()
+            self._outage_started = time.monotonic()
 
-        self._last_update = self.hass.loop.time()
+        self._last_update = time.monotonic()
         self._start_observing()
 
     async def async_shutdown(self) -> None:

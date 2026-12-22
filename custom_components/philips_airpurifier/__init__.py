@@ -123,7 +123,7 @@ async def async_setup_entry(
     if CONF_STATUS not in entry.data:
         _LOGGER.debug("Saving initial status data for model %s", model)
         new_data = {**entry.data, CONF_STATUS: coordinator.data}
-        hass.config_entries.async_update_entry(entry, data=new_data)
+        hass.config_entries.async_update_entry(entry, data=new_data)  # pyright: ignore[reportUnknownMemberType]
 
     if coordinator.model_config.status_nudge:
 
@@ -154,7 +154,9 @@ def _persist_nudge_resting_values(
     """
     values = coordinator.nudge_resting_values
     if values != (entry.data.get(CONF_LAST_NUDGE_VALUES) or {}):
-        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_LAST_NUDGE_VALUES: values})
+        hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]
+            entry, data={**entry.data, CONF_LAST_NUDGE_VALUES: values}
+        )
 
 
 async def async_unload_entry(

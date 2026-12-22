@@ -13,8 +13,8 @@ from unittest.mock import patch
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-FLOOR = "2026.11.0"
-TARGET = "2026.11.1"
+FLOOR = "2026.12.0"
+TARGET = "2026.12.3"
 LEGACY = "pytest-homeassistant-custom-component"
 OFFICIAL = "pytest-homeassistant"
 

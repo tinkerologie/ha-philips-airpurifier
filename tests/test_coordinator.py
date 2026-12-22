@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import suppress
 import logging
+import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiocoap import Context
@@ -359,15 +360,15 @@ async def test_async_watchdog_triggers_reconnect_when_elapsed(hass: HomeAssistan
     coordinator._timeout = 1
     coordinator._last_update = 1
 
-    fake_loop = MagicMock()
-    fake_loop.time.return_value = 10
-
     with (
         patch(
             "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
             side_effect=[None, asyncio.CancelledError],
         ),
-        patch.object(hass, "loop", fake_loop),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            return_value=10.0,
+        ),
         patch.object(coordinator, "_async_reconnect", new=AsyncMock()) as reconnect_mock,
     ):
         with pytest.raises(asyncio.CancelledError):
@@ -389,7 +390,10 @@ async def test_silent_device_goes_unavailable_when_the_watchdog_reconnect_fails(
             "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
             side_effect=[None, asyncio.CancelledError],
         ),
-        patch.object(hass.loop, "time", return_value=10),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            return_value=10.0,
+        ),
         patch(
             "custom_components.philips_airpurifier.coordinator.CoAPClient.create",
             new=AsyncMock(side_effect=TimeoutError),
@@ -410,15 +414,15 @@ async def test_async_watchdog_no_reconnect_when_recent(hass: HomeAssistant) -> N
     coordinator._timeout = 10
     coordinator._last_update = 100
 
-    fake_loop = MagicMock()
-    fake_loop.time.return_value = 101
-
     with (
         patch(
             "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
             side_effect=[None, asyncio.CancelledError],
         ),
-        patch.object(hass, "loop", fake_loop),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            return_value=101.0,
+        ),
         patch.object(coordinator, "_async_reconnect", new=AsyncMock()) as reconnect_mock,
     ):
         with pytest.raises(asyncio.CancelledError):
@@ -433,15 +437,15 @@ async def test_async_watchdog_uses_configured_missed_package_count(hass: HomeAss
     coordinator._timeout = 10
     coordinator._last_update = 1
 
-    fake_loop = MagicMock()
-    fake_loop.time.return_value = 1 + (10 * 7) + 1
-
     with (
         patch(
             "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
             side_effect=[None, asyncio.CancelledError],
         ) as sleep_mock,
-        patch.object(hass, "loop", fake_loop),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            return_value=1 + (10 * 7) + 1,
+        ),
         patch.object(coordinator, "_async_reconnect", new=AsyncMock()) as reconnect_mock,
     ):
         with pytest.raises(asyncio.CancelledError):
@@ -463,15 +467,15 @@ async def test_async_watchdog_uses_longer_interval_for_nudge_devices(hass: HomeA
     coordinator._timeout = 1
     coordinator._last_update = 1
 
-    fake_loop = MagicMock()
-    fake_loop.time.return_value = 1 + NUDGE_WATCHDOG_TIMEOUT + 1
-
     with (
         patch(
             "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
             side_effect=[None, asyncio.CancelledError],
         ) as sleep_mock,
-        patch.object(hass, "loop", fake_loop),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            return_value=1 + NUDGE_WATCHDOG_TIMEOUT + 1,
+        ),
         patch.object(coordinator, "_async_reconnect", new=AsyncMock()) as reconnect_mock,
     ):
         with pytest.raises(asyncio.CancelledError):
@@ -488,15 +492,15 @@ async def test_async_watchdog_nudge_keeps_availability_on_timeout(hass: HomeAssi
     coordinator._last_update = 1
     coordinator.last_update_success = True
 
-    fake_loop = MagicMock()
-    fake_loop.time.return_value = 1 + NUDGE_WATCHDOG_TIMEOUT + 1
-
     with (
         patch(
             "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
             side_effect=[None, asyncio.CancelledError],
         ),
-        patch.object(hass, "loop", fake_loop),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            return_value=1 + NUDGE_WATCHDOG_TIMEOUT + 1,
+        ),
         patch.object(coordinator, "_async_reconnect", new=AsyncMock()) as reconnect_mock,
         patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
     ):
@@ -695,15 +699,15 @@ async def test_async_observe_status_success_updates_data(hass: HomeAssistant) ->
     client.observe_status = MagicMock(return_value=stream())
     coordinator = _make_coordinator(hass, client=client)
 
-    fake_loop = MagicMock()
-    fake_loop.time.return_value = 123.0
-
     def _fake_create_task(coro, *_args, **_kwargs):
         coro.close()
         return MagicMock()
 
     with (
-        patch.object(hass, "loop", fake_loop),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            return_value=123.0,
+        ),
         patch.object(hass, "async_create_background_task", side_effect=_fake_create_task),
     ):
         await coordinator._async_observe_status()
@@ -1309,7 +1313,7 @@ async def test_async_reconnect_cancels_a_wedged_reconnect(hass: HomeAssistant) -
 
     wedged_task = asyncio.create_task(_wedged())
     coordinator._reconnect_task = wedged_task
-    coordinator._reconnect_started = hass.loop.time() - 10_000
+    coordinator._reconnect_started = time.monotonic() - 10_000
 
     def _close_and_mock(coro, *_args, **_kwargs):
         # Close the coroutine we are not running, or pytest reports it as never
@@ -1345,7 +1349,7 @@ async def test_async_reconnect_leaves_a_young_reconnect_alone(hass: HomeAssistan
 
     young_task = asyncio.create_task(_running())
     coordinator._reconnect_task = young_task
-    coordinator._reconnect_started = hass.loop.time()
+    coordinator._reconnect_started = time.monotonic()
 
     try:
         with patch.object(hass, "async_create_background_task") as create_task:
@@ -1844,7 +1848,7 @@ async def test_first_push_check_is_cancelled_when_the_session_ends(hass: HomeAss
     """The first-push timer never outlives its observation session."""
     client = MagicMock()
     handles: list[asyncio.TimerHandle] = []
-    loop = hass.loop
+    loop = asyncio.get_running_loop()
     real_call_later = loop.call_later
 
     def record_call_later(*args, **kwargs):
@@ -1875,16 +1879,16 @@ async def test_watchdog_sleeps_until_the_window_after_the_last_push(hass: HomeAs
     coordinator._timeout = 60
     coordinator._last_update = 1000
 
-    fake_loop = MagicMock()
-    # 200 s after the last push, 400 s of the 600 s window remain.
-    fake_loop.time.return_value = 1200
-
     with (
         patch(
             "custom_components.philips_airpurifier.coordinator.asyncio.sleep",
             side_effect=asyncio.CancelledError,
         ) as sleep_mock,
-        patch.object(hass, "loop", fake_loop),
+        # 200 s after the last push, 400 s of the 600 s window remain.
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            return_value=1200.0,
+        ),
         pytest.raises(asyncio.CancelledError),
     ):
         await coordinator._async_watchdog()
@@ -1902,8 +1906,6 @@ async def test_watchdog_expires_one_interval_after_the_last_push(
     coordinator._session_pushes = 7
 
     clock = {"now": 1200.0}
-    fake_loop = MagicMock()
-    fake_loop.time.side_effect = lambda: clock["now"]
     sleeps: list[float] = []
 
     async def fake_sleep(delay: float) -> None:
@@ -1914,7 +1916,10 @@ async def test_watchdog_expires_one_interval_after_the_last_push(
 
     with (
         patch("custom_components.philips_airpurifier.coordinator.asyncio.sleep", side_effect=fake_sleep),
-        patch.object(hass, "loop", fake_loop),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.time.monotonic",
+            side_effect=lambda: clock["now"],
+        ),
         patch.object(coordinator, "_async_reconnect", new=AsyncMock()) as reconnect_mock,
         patch.object(coordinator, "_mark_unavailable") as mark_unavailable,
         pytest.raises(asyncio.CancelledError),
@@ -1936,7 +1941,7 @@ async def test_connection_diagnostics_reports_reconnect_in_progress(hass: HomeAs
     reconnect = MagicMock()
     reconnect.done.return_value = False
     coordinator._reconnect_task = reconnect
-    coordinator._reconnect_started = hass.loop.time() - 12
+    coordinator._reconnect_started = time.monotonic() - 12
 
     snapshot = coordinator.connection_diagnostics()
 

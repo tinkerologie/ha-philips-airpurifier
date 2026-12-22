@@ -21,13 +21,13 @@
         "title": "Reconfigure Philips AirPurifier",
         "description": "Update the IP address or hostname for this device.",
         "data": {
-          "host": "Device hostname or IP address"
+          "host": "[%key:component::philips_airpurifier::config::step::user::data::host%]"
         }
       }
     },
     "error": {
       "invalid_host": "Invalid hostname or IP address",
-      "cannot_connect": "Cannot connect to device"
+      "cannot_connect": "[%key:component::philips_airpurifier::config::abort::cannot_connect%]"
     }
   },
   "options": {
