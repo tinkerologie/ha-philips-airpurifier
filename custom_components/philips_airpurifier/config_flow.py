@@ -3,17 +3,10 @@
 import ipaddress
 import logging
 import re
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from philips_airctrl import CoAPClient
-
-if TYPE_CHECKING:
-    import probatio as vol
-else:
-    try:
-        import probatio as vol
-    except ImportError:  # pragma: no cover
-        import voluptuous as vol
+import probatio as vol
 
 from homeassistant import config_entries, exceptions
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlowWithReload
@@ -231,7 +224,9 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             entry.entry_id,
             updates,
         )
-        self.hass.config_entries.async_update_entry(entry, data={**entry.data, **updates})
+        self.hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]
+            entry, data={**entry.data, **updates}
+        )
         self.hass.config_entries.async_schedule_reload(entry.entry_id)
 
     async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
@@ -490,9 +485,11 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         new_data = {k: v for k, v in entry.data.items() if k != CONF_MAC}
                         new_data[CONF_HOST] = host_input
                         new_data[CONF_STATUS] = status
-                        return self.async_update_reload_and_abort(entry, data=new_data)
+                        return self.async_update_reload_and_abort(  # pyright: ignore[reportUnknownMemberType]
+                            entry, data=new_data
+                        )
 
-                    return self.async_update_reload_and_abort(
+                    return self.async_update_reload_and_abort(  # pyright: ignore[reportUnknownMemberType]
                         entry,
                         data_updates={CONF_HOST: host_input, CONF_STATUS: status},
                     )

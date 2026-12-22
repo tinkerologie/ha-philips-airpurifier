@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from homeassistant.components.frontend import add_extra_js_url
-from homeassistant.components.http.server import StaticPathConfig
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN, FRONTEND_FILENAME, FRONTEND_URL_BASE

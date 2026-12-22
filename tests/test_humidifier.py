@@ -15,10 +15,14 @@ from custom_components.philips_airpurifier.const import (
     FanFunction,
 )
 from homeassistant.components.humidifier import (
-    ATTR_HUMIDITY,
     DOMAIN as HUMIDIFIER_DOMAIN,
+    HumidifierServiceArgument,
 )
-from homeassistant.components.number import ATTR_VALUE, DOMAIN as NUMBER_DOMAIN, SERVICE_SET_VALUE
+from homeassistant.components.number import (
+    DOMAIN as NUMBER_DOMAIN,
+    NumberService,
+    NumberServiceArgument,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     ATTR_ENTITY_ID,
@@ -234,8 +238,8 @@ async def test_humidity_target_number_set_value(
 
     await hass.services.async_call(
         NUMBER_DOMAIN,
-        SERVICE_SET_VALUE,
-        {ATTR_ENTITY_ID: entity_id, ATTR_VALUE: 60},
+        NumberService.SET_VALUE,
+        {ATTR_ENTITY_ID: entity_id, NumberServiceArgument.VALUE: 60},
         blocking=True,
     )
 
@@ -301,7 +305,7 @@ async def test_humidifier_set_humidity_plus_one_uses_step(
     await hass.services.async_call(
         HUMIDIFIER_DOMAIN,
         "set_humidity",
-        {ATTR_ENTITY_ID: entity_id, ATTR_HUMIDITY: 51},
+        {ATTR_ENTITY_ID: entity_id, HumidifierServiceArgument.HUMIDITY: 51},
         blocking=True,
     )
 
@@ -320,7 +324,7 @@ async def test_humidifier_set_humidity_clamped_max(
         await hass.services.async_call(
             HUMIDIFIER_DOMAIN,
             "set_humidity",
-            {ATTR_ENTITY_ID: entity_id, ATTR_HUMIDITY: 90},
+            {ATTR_ENTITY_ID: entity_id, HumidifierServiceArgument.HUMIDITY: 90},
             blocking=True,
         )
 
@@ -410,7 +414,7 @@ async def test_humidifier_set_humidity_minus_one_uses_step(
     await hass.services.async_call(
         HUMIDIFIER_DOMAIN,
         "set_humidity",
-        {ATTR_ENTITY_ID: entity_id, ATTR_HUMIDITY: 49},
+        {ATTR_ENTITY_ID: entity_id, HumidifierServiceArgument.HUMIDITY: 49},
         blocking=True,
     )
 
@@ -442,7 +446,7 @@ async def test_humidifier_set_humidity_regular_rounding_path(
     await hass.services.async_call(
         HUMIDIFIER_DOMAIN,
         "set_humidity",
-        {ATTR_ENTITY_ID: entity_id, ATTR_HUMIDITY: 53},
+        {ATTR_ENTITY_ID: entity_id, HumidifierServiceArgument.HUMIDITY: 53},
         blocking=True,
     )
 

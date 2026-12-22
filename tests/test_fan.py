@@ -19,12 +19,10 @@ from custom_components.philips_airpurifier.coordinator import (
 from custom_components.philips_airpurifier.fan import PhilipsFan
 from custom_components.philips_airpurifier.model import DeviceInformation
 from homeassistant.components.fan import (
-    ATTR_PERCENTAGE,
-    ATTR_PRESET_MODE,
     DOMAIN as FAN_DOMAIN,
-    SERVICE_SET_PERCENTAGE,
-    SERVICE_SET_PRESET_MODE,
     FanEntityFeature,
+    FanService,
+    FanServiceArgument,
 )
 from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, SERVICE_TURN_ON, STATE_ON
 from homeassistant.core import HomeAssistant
@@ -144,10 +142,10 @@ async def test_fan_set_preset_mode(
     """Test setting preset mode."""
     await hass.services.async_call(
         FAN_DOMAIN,
-        SERVICE_SET_PRESET_MODE,
+        FanService.SET_PRESET_MODE,
         {
             ATTR_ENTITY_ID: ENTITY_ID,
-            ATTR_PRESET_MODE: "sleep",
+            FanServiceArgument.PRESET_MODE: "sleep",
         },
         blocking=True,
     )
@@ -167,7 +165,7 @@ async def test_fan_turn_on_with_preset(
         SERVICE_TURN_ON,
         {
             ATTR_ENTITY_ID: ENTITY_ID,
-            ATTR_PRESET_MODE: "turbo",
+            FanServiceArgument.PRESET_MODE: "turbo",
         },
         blocking=True,
     )
@@ -212,10 +210,10 @@ async def test_fan_set_percentage(
     # Set to 50% (should map to speed_1 or speed_2)
     await hass.services.async_call(
         FAN_DOMAIN,
-        SERVICE_SET_PERCENTAGE,
+        FanService.SET_PERCENTAGE,
         {
             ATTR_ENTITY_ID: ENTITY_ID,
-            ATTR_PERCENTAGE: 50,
+            FanServiceArgument.PERCENTAGE: 50,
         },
         blocking=True,
     )
@@ -236,10 +234,10 @@ async def test_fan_set_percentage_zero(
 
     await hass.services.async_call(
         FAN_DOMAIN,
-        SERVICE_SET_PERCENTAGE,
+        FanService.SET_PERCENTAGE,
         {
             ATTR_ENTITY_ID: ENTITY_ID,
-            ATTR_PERCENTAGE: 0,
+            FanServiceArgument.PERCENTAGE: 0,
         },
         blocking=True,
     )
@@ -293,7 +291,7 @@ async def test_fan_turn_on_with_percentage(
         SERVICE_TURN_ON,
         {
             ATTR_ENTITY_ID: ENTITY_ID,
-            ATTR_PERCENTAGE: 100,
+            FanServiceArgument.PERCENTAGE: 100,
         },
         blocking=True,
     )
@@ -311,10 +309,10 @@ async def test_fan_set_preset_mode_allergy_sleep(
     """Test setting allergy_sleep preset mode."""
     await hass.services.async_call(
         FAN_DOMAIN,
-        SERVICE_SET_PRESET_MODE,
+        FanService.SET_PRESET_MODE,
         {
             ATTR_ENTITY_ID: ENTITY_ID,
-            ATTR_PRESET_MODE: "allergy_sleep",
+            FanServiceArgument.PRESET_MODE: "allergy_sleep",
         },
         blocking=True,
     )

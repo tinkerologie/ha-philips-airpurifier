@@ -9,6 +9,14 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Changed
 
+- Prepared the integration and test suite for Home Assistant 2027.1.x+ readiness: raised the
+  minimum supported Home Assistant version to `2026.12.0` (development lock synced to
+  `2026.12.3`), added `categories` and `connectivity` metadata to `manifest.json`, deduplicated
+  config/reconfigure translation keys in `strings.json`, replaced `2028.2`-deprecated platform
+  constants in tests with typed platform enums, dropped legacy `voluptuous` import fallbacks in
+  favor of `probatio`, replaced direct `self.hass.loop` access in the coordinator with
+  `time.monotonic()` and `asyncio.get_running_loop()`, standardized the `StaticPathConfig`
+  import in `frontend.py`, and removed the obsolete `.flake8` file (#255, #260).
 - Updated `script/setup/bootstrap` to use `uv sync --all-extras` and `.gitignore` to ignore `.venv`
   symlinks, enabled Ruff `BLE`/`RUF100`/`TID251` (banning `asyncio.get_event_loop`), updated
   `PR Governance` so bot-authored PRs conclude `success` instead of `skipped`, fixed stale

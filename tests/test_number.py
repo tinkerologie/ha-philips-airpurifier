@@ -15,9 +15,9 @@ from custom_components.philips_airpurifier.const import (
     PhilipsApi,
 )
 from homeassistant.components.number import (
-    ATTR_VALUE,
     DOMAIN as NUMBER_DOMAIN,
-    SERVICE_SET_VALUE,
+    NumberService,
+    NumberServiceArgument,
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, CONF_HOST, CONF_NAME
@@ -165,10 +165,10 @@ async def test_number_set_value(
     """Test setting a number value."""
     await hass.services.async_call(
         NUMBER_DOMAIN,
-        SERVICE_SET_VALUE,
+        NumberService.SET_VALUE,
         {
             ATTR_ENTITY_ID: _get_number_entity_id(hass, init_number_integration, PhilipsApi.NEW2_OSCILLATION),
-            ATTR_VALUE: 90,
+            NumberServiceArgument.VALUE: 90,
         },
         blocking=True,
     )
@@ -186,10 +186,10 @@ async def test_number_set_value_below_min(
     """Test setting a value below native_min_value clamps to min."""
     await hass.services.async_call(
         NUMBER_DOMAIN,
-        SERVICE_SET_VALUE,
+        NumberService.SET_VALUE,
         {
             ATTR_ENTITY_ID: _get_number_entity_id(hass, init_number_integration, PhilipsApi.NEW2_OSCILLATION),
-            ATTR_VALUE: 0,
+            NumberServiceArgument.VALUE: 0,
         },
         blocking=True,
     )
@@ -207,10 +207,10 @@ async def test_number_set_value_rounds_to_step(
     """Test that value is rounded down to step."""
     await hass.services.async_call(
         NUMBER_DOMAIN,
-        SERVICE_SET_VALUE,
+        NumberService.SET_VALUE,
         {
             ATTR_ENTITY_ID: _get_number_entity_id(hass, init_number_integration, PhilipsApi.NEW2_OSCILLATION),
-            ATTR_VALUE: 93,
+            NumberServiceArgument.VALUE: 93,
         },
         blocking=True,
     )
@@ -228,10 +228,10 @@ async def test_number_set_value_max(
     """Test setting a value at max."""
     await hass.services.async_call(
         NUMBER_DOMAIN,
-        SERVICE_SET_VALUE,
+        NumberService.SET_VALUE,
         {
             ATTR_ENTITY_ID: _get_number_entity_id(hass, init_number_integration, PhilipsApi.NEW2_OSCILLATION),
-            ATTR_VALUE: 350,
+            NumberServiceArgument.VALUE: 350,
         },
         blocking=True,
     )
@@ -270,10 +270,10 @@ async def test_number_set_value_positive_below_min_threshold(
     """Test that positive value below min is clamped to min."""
     await hass.services.async_call(
         NUMBER_DOMAIN,
-        SERVICE_SET_VALUE,
+        NumberService.SET_VALUE,
         {
             ATTR_ENTITY_ID: _get_number_entity_id(hass, init_number_integration, PhilipsApi.NEW2_OSCILLATION),
-            ATTR_VALUE: 10,
+            NumberServiceArgument.VALUE: 10,
         },
         blocking=True,
     )

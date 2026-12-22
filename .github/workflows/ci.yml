@@ -67,7 +67,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: "22"
 
       - name: Install Pyright
         run: npm ci --ignore-scripts
@@ -155,7 +155,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install card dependencies
@@ -195,7 +195,7 @@ jobs:
 
   minimum-version:
     timeout-minutes: 30
-    name: Home Assistant 2026.11 minimum
+    name: Home Assistant 2026.12 minimum
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the repository

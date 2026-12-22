@@ -19,13 +19,11 @@ from custom_components.philips_airpurifier.coordinator import (
 )
 from custom_components.philips_airpurifier.model import DeviceInformation
 from homeassistant.components.climate import (
-    ATTR_CURRENT_TEMPERATURE,
-    ATTR_HVAC_MODE,
-    ATTR_PRESET_MODE,
-    ATTR_SWING_MODE,
     DOMAIN as CLIMATE_DOMAIN,
     SWING_OFF,
     SWING_ON,
+    ClimateEntityStateAttribute,
+    ClimateServiceArgument,
     HVACMode,
 )
 from homeassistant.config_entries import ConfigEntryState
@@ -235,7 +233,7 @@ async def test_climate_set_hvac_mode_off(
     await hass.services.async_call(
         CLIMATE_DOMAIN,
         "set_hvac_mode",
-        {ATTR_ENTITY_ID: entity_id, ATTR_HVAC_MODE: HVACMode.OFF},
+        {ATTR_ENTITY_ID: entity_id, ClimateServiceArgument.HVAC_MODE: HVACMode.OFF},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -262,7 +260,7 @@ async def test_climate_set_hvac_mode_auto(
     await hass.services.async_call(
         CLIMATE_DOMAIN,
         "set_hvac_mode",
-        {ATTR_ENTITY_ID: entity_id, ATTR_HVAC_MODE: HVACMode.AUTO},
+        {ATTR_ENTITY_ID: entity_id, ClimateServiceArgument.HVAC_MODE: HVACMode.AUTO},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -282,7 +280,7 @@ async def test_climate_set_hvac_mode_fan_only(
     await hass.services.async_call(
         CLIMATE_DOMAIN,
         "set_hvac_mode",
-        {ATTR_ENTITY_ID: entity_id, ATTR_HVAC_MODE: HVACMode.FAN_ONLY},
+        {ATTR_ENTITY_ID: entity_id, ClimateServiceArgument.HVAC_MODE: HVACMode.FAN_ONLY},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -303,7 +301,7 @@ async def test_climate_set_hvac_mode_heat(
     await hass.services.async_call(
         CLIMATE_DOMAIN,
         "set_hvac_mode",
-        {ATTR_ENTITY_ID: entity_id, ATTR_HVAC_MODE: HVACMode.HEAT},
+        {ATTR_ENTITY_ID: entity_id, ClimateServiceArgument.HVAC_MODE: HVACMode.HEAT},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -337,7 +335,7 @@ async def test_climate_set_preset_mode(
     await hass.services.async_call(
         CLIMATE_DOMAIN,
         "set_preset_mode",
-        {ATTR_ENTITY_ID: entity_id, ATTR_PRESET_MODE: "low"},
+        {ATTR_ENTITY_ID: entity_id, ClimateServiceArgument.PRESET_MODE: "low"},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -424,7 +422,7 @@ async def test_climate_set_swing_mode_on(
     await hass.services.async_call(
         CLIMATE_DOMAIN,
         "set_swing_mode",
-        {ATTR_ENTITY_ID: entity_id, ATTR_SWING_MODE: SWING_ON},
+        {ATTR_ENTITY_ID: entity_id, ClimateServiceArgument.SWING_MODE: SWING_ON},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -452,7 +450,7 @@ async def test_climate_set_swing_mode_off(
     await hass.services.async_call(
         CLIMATE_DOMAIN,
         "set_swing_mode",
-        {ATTR_ENTITY_ID: entity_id, ATTR_SWING_MODE: SWING_OFF},
+        {ATTR_ENTITY_ID: entity_id, ClimateServiceArgument.SWING_MODE: SWING_OFF},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -589,7 +587,7 @@ async def test_climate_temperatures_follow_device_updates(
     entity_id = _get_climate_entity_id(hass, init_heater_integration)
     state = hass.states.get(entity_id)
     assert state is not None
-    assert state.attributes[ATTR_CURRENT_TEMPERATURE] == 22.3
+    assert state.attributes[ClimateEntityStateAttribute.CURRENT_TEMPERATURE] == 22.3
     assert state.attributes[ATTR_TEMPERATURE] == 25
 
     coordinator = init_heater_integration.runtime_data
@@ -598,7 +596,7 @@ async def test_climate_temperatures_follow_device_updates(
 
     state = hass.states.get(entity_id)
     assert state is not None
-    assert state.attributes[ATTR_CURRENT_TEMPERATURE] == 19.4
+    assert state.attributes[ClimateEntityStateAttribute.CURRENT_TEMPERATURE] == 19.4
     assert state.attributes[ATTR_TEMPERATURE] == 27
 
     coordinator.async_set_updated_data({k: v for k, v in coordinator.data.items() if k != "D03224"})
@@ -606,7 +604,7 @@ async def test_climate_temperatures_follow_device_updates(
 
     state = hass.states.get(entity_id)
     assert state is not None
-    assert state.attributes[ATTR_CURRENT_TEMPERATURE] is None
+    assert state.attributes[ClimateEntityStateAttribute.CURRENT_TEMPERATURE] is None
     assert hass.config.units.temperature_unit == UnitOfTemperature.CELSIUS
 
 

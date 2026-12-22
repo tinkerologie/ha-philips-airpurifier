@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ./script/ha-version-sync
-minimum_venv=".local/ha-minimum-2026.11.0"
+minimum_venv=".local/ha-minimum-2026.12.0"
 if [[ ! -x "$minimum_venv/bin/python" ]]; then
     uv venv "$minimum_venv" --python 3.14
 fi

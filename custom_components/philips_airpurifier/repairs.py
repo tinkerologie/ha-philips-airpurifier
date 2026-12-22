@@ -260,7 +260,7 @@ class FilterReplacementWarningFlow(RepairsFlow):
         if entry_id:
             entry = self.hass.config_entries.async_get_entry(str(entry_id))
             if entry is not None and entry.domain == DOMAIN:
-                self.hass.config_entries.async_update_entry(
+                self.hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]
                     entry,
                     options={**entry.options, OPT_FILTER_WARNING_ACK: True},
                 )
@@ -312,7 +312,9 @@ class ConfigurationMigrationFlow(RepairsFlow):
                             # Update entry with status data
                             new_data = {**entry.data}
                             new_data[CONF_STATUS] = status
-                            self.hass.config_entries.async_update_entry(entry, data=new_data)
+                            self.hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]
+                                entry, data=new_data
+                            )
                             migrated_entries.append(entry.entry_id)
 
                     except Exception as ex:  # noqa: BLE001 - isolate per-entry migration failures
@@ -497,7 +499,9 @@ async def async_check_integration_health(
             # a future low-filter condition surfaces a fresh warning.
             if acknowledged and entry is not None:
                 options = {k: v for k, v in entry.options.items() if k != OPT_FILTER_WARNING_ACK}
-                hass.config_entries.async_update_entry(entry, options=options)
+                hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]
+                    entry, options=options
+                )
 
     # Check for entity registry issues
     entity_registry = er.async_get(hass)

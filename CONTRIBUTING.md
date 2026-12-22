@@ -79,8 +79,8 @@ Before a pull request can be merged, it must satisfy all automated quality gates
 - Python 3.14.2 or later and `uv`.
 - Install the locked development dependencies with `uv sync --locked --all-extras`.
   The official `pytest-homeassistant` plugin matches the development Home Assistant version.
-- Run `./script/test-minimum` for Home Assistant 2026.11.0. It uses the matching official
-  plugin in a separate environment. Remove and recreate `.local/ha-minimum-2026.11.0` if it
+- Run `./script/test-minimum` for Home Assistant 2026.12.0. It uses the matching official
+  plugin in a separate environment. Remove and recreate `.local/ha-minimum-2026.12.0` if it
   contains the legacy plugin.
 - Install the Git hooks with `pre-commit install`.
 

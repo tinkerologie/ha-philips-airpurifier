@@ -1,5 +1,8 @@
 # Compatibility floor, independent of the current-development uv.lock.
-homeassistant==2026.11.0
-pytest-homeassistant==2026.11.0
+homeassistant==2026.12.0
+pytest-homeassistant==2026.12.0
+# pytest-homeassistant 2026.12.x patches habluetooth.util.recover_adapter,
+# which habluetooth 10.0.0 removed.
+habluetooth<10
 philips-airctrl==1.6.1
 pytest-cov==7.1.0
