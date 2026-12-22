@@ -22,6 +22,13 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
   `PR Governance` so bot-authored PRs conclude `success` instead of `skipped`, fixed stale
   identifiers in `GEMINI.md`, and pruned `AGENTS.md` to fit cleanly in context (#252).
 
+### Fixed
+
+- CX3550 fans with firmware 0.1.4 (`AWS_Philips_AIR_Combo@86`) never answer a status read and
+  only push on a real state change, so setup timed out with `cannot_connect`. The CX3550 now
+  declares the same status nudge as the CX5120, which toggles the display backlight (`D03105`)
+  to elicit the first status push (#259).
+
 ## [2026.12.0] - 2026-12-18
 
 ### Changed
