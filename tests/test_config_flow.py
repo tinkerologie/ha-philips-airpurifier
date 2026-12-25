@@ -179,16 +179,26 @@ async def test_user_flow_status_nudge_fallback(
 
 
 @pytest.mark.integration
-async def test_cx5120_setup_after_status_timeout(
+@pytest.mark.parametrize(
+    ("model_id", "model", "wifi_version"),
+    [
+        ("CX5120/11", "CX5120", "AWS_Philips_AIR@86.1"),
+        ("CX3550/01", "CX3550", "AWS_Philips_AIR_Combo@86"),
+    ],
+)
+async def test_cx_push_only_setup_after_status_timeout(
     hass: HomeAssistant,
     mock_coap_client_config_flow: AsyncMock,
+    model_id: str,
+    model: str,
+    wifi_version: str,
 ) -> None:
-    """Set up a CX5120/11 using a push from its existing backlight control."""
+    """Set up a push-only CX model using a push from its existing backlight control."""
     status = {
-        PhilipsApi.NEW2_MODEL_ID: "CX5120/11",
-        PhilipsApi.NEW2_NAME: "Philips heater",
+        PhilipsApi.NEW2_MODEL_ID: model_id,
+        PhilipsApi.NEW2_NAME: "Philips device",
         PhilipsApi.DEVICE_ID: TEST_DEVICE_ID,
-        PhilipsApi.WIFI_VERSION: "AWS_Philips_AIR@86.1",
+        PhilipsApi.WIFI_VERSION: wifi_version,
         PhilipsApi.NEW2_POWER: 1,
     }
     backlight_changed = asyncio.Event()
@@ -207,7 +217,7 @@ async def test_cx5120_setup_after_status_timeout(
 
     client = mock_coap_client_config_flow
     client.get_status.side_effect = TimeoutError
-    client.get_device_info = AsyncMock(return_value={"modelid": "CX5120/11", "name": "Philips heater"})
+    client.get_device_info = AsyncMock(return_value={"modelid": model_id, "name": "Philips device"})
     client.observe_status = MagicMock(side_effect=observe)
     client.set_control_value.side_effect = set_control_value
 
@@ -223,7 +233,7 @@ async def test_cx5120_setup_after_status_timeout(
         result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input={CONF_HOST: TEST_HOST})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_MODEL] == "CX5120"
+    assert result["data"][CONF_MODEL] == model
     client.get_device_info.assert_awaited_once()
     assert actions == ["observe", "write", "write"]
     assert client.set_control_value.await_args_list == [call("D03105", 0), call("D03105", 100)]
