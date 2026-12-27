@@ -1766,3 +1766,13 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         humidifiers=[PhilipsApi.NEW2_HUMIDITY_TARGET2],
     ),
 }
+
+
+def get_model_config(model: str) -> DeviceModelConfig:
+    """Return the device model configuration for a model identifier."""
+    model_family = model[:6]
+    if model in DEVICE_MODELS:
+        return DEVICE_MODELS[model]
+    if model_family in DEVICE_MODELS:
+        return DEVICE_MODELS[model_family]
+    return DeviceModelConfig(api_generation=ApiGeneration.GEN1)

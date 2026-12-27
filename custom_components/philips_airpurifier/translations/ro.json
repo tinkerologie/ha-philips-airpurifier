@@ -34,14 +34,32 @@
     "step": {
       "init": {
         "title": "Setări watchdog",
-        "description": "Stabiliți cât timp poate un dispozitiv să nu raporteze nimic înainte de a fi considerat indisponibil.",
+        "description": "Configurați reconectarea automată atunci când dispozitivul nu mai raportează.",
         "data": {
           "update_watchdog": "Activare watchdog pentru actualizări",
           "missed_package_count": "Prag de actualizări ratate"
         },
         "data_description": {
-          "missed_package_count": "O valoare mai mare menține online mai mult timp dispozitivele care raportează rar, înainte ca acestea să devină indisponibile. Este util pentru dispozitive precum AC3039 în modul standby."
+          "update_watchdog": "Reconectează automat atunci când dispozitivul nu mai trimite actualizări de stare.",
+          "missed_package_count": "Numărul de intervale consecutive de actualizare ratate înainte ca watchdog-ul să se reconecteze. Măriți această valoare dacă dispozitivul raportează rar, de exemplu în modul standby."
         }
+      },
+      "nudge": {
+        "title": "Setări watchdog",
+        "description": "Configurați reconectarea automată atunci când dispozitivul nu mai raportează. Acest model folosește un interval fix de watchdog de 30 de minute.",
+        "data": {
+          "update_watchdog": "Activare watchdog pentru actualizări"
+        },
+        "data_description": {
+          "update_watchdog": "Reconectează automat atunci când dispozitivul nu mai trimite actualizări de stare."
+        }
+      }
+    }
+  },
+  "selector": {
+    "missed_package_count": {
+      "unit_of_measurement": {
+        "intervals": "intervale"
       }
     }
   },

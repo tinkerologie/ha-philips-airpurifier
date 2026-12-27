@@ -34,14 +34,32 @@
     "step": {
       "init": {
         "title": "Nastavenia watchdogu",
-        "description": "Nastavte, ako dlho sa zariadenie nemusí ozvať, kým sa bude považovať za nedostupné.",
+        "description": "Nastavte automatické opätovné pripojenie, keď zariadenie prestane odosielať údaje.",
         "data": {
           "update_watchdog": "Povoliť watchdog aktualizácií",
           "missed_package_count": "Prah zmeškaných aktualizácií"
         },
         "data_description": {
-          "missed_package_count": "Vyššia hodnota ponechá zariadenia, ktoré sa hlásia zriedka, dlhšie online, kým sa stanú nedostupnými. Hodí sa to pre zariadenia ako AC3039 v pohotovostnom režime."
+          "update_watchdog": "Automaticky sa znova pripojí, keď zariadenie prestane posielať aktualizácie stavu.",
+          "missed_package_count": "Počet po sebe nasledujúcich zmeškaných intervalov aktualizácie, kým sa watchdog znova pripojí. Zvýšte túto hodnotu, ak sa vaše zariadenie hlási zriedka, napríklad v pohotovostnom režime."
         }
+      },
+      "nudge": {
+        "title": "Nastavenia watchdogu",
+        "description": "Nastavte automatické opätovné pripojenie, keď zariadenie prestane odosielať údaje. Tento model používa pevný 30-minútový interval watchdogu.",
+        "data": {
+          "update_watchdog": "Povoliť watchdog aktualizácií"
+        },
+        "data_description": {
+          "update_watchdog": "Automaticky sa znova pripojí, keď zariadenie prestane posielať aktualizácie stavu."
+        }
+      }
+    }
+  },
+  "selector": {
+    "missed_package_count": {
+      "unit_of_measurement": {
+        "intervals": "intervalov"
       }
     }
   },

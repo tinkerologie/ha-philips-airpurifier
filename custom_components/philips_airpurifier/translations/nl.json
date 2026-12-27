@@ -34,14 +34,32 @@
     "step": {
       "init": {
         "title": "Watchdog-instellingen",
-        "description": "Stel in hoe lang een apparaat niets mag melden voordat het als niet beschikbaar wordt beschouwd.",
+        "description": "Configureer automatisch opnieuw verbinden wanneer het apparaat geen updates meer meldt.",
         "data": {
           "update_watchdog": "Update-watchdog inschakelen",
           "missed_package_count": "Drempel voor gemiste updates"
         },
         "data_description": {
-          "missed_package_count": "Met een hogere waarde blijven apparaten die weinig melden langer online voordat ze niet beschikbaar worden. Dit is handig voor apparaten zoals de AC3039 in stand-by."
+          "update_watchdog": "Maak automatisch opnieuw verbinding wanneer het apparaat geen statusupdates meer verstuurt.",
+          "missed_package_count": "Aantal opeenvolgende gemiste update-intervallen voordat de watchdog opnieuw verbindt. Verhoog deze waarde als uw apparaat weinig meldt, bijvoorbeeld in de stand-bymodus."
         }
+      },
+      "nudge": {
+        "title": "Watchdog-instellingen",
+        "description": "Configureer automatisch opnieuw verbinden wanneer het apparaat geen updates meer meldt. Dit model gebruikt een vast watchdog-interval van 30 minuten.",
+        "data": {
+          "update_watchdog": "Update-watchdog inschakelen"
+        },
+        "data_description": {
+          "update_watchdog": "Maak automatisch opnieuw verbinding wanneer het apparaat geen statusupdates meer verstuurt."
+        }
+      }
+    }
+  },
+  "selector": {
+    "missed_package_count": {
+      "unit_of_measurement": {
+        "intervals": "intervallen"
       }
     }
   },

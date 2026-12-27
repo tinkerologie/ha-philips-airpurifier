@@ -34,14 +34,32 @@
     "step": {
       "init": {
         "title": "Watchdog-Einstellungen",
-        "description": "Passen Sie an, wie lange ein Gerät ohne Meldung bleiben darf, bevor es als nicht verfügbar gilt.",
+        "description": "Konfigurieren Sie die automatische Wiederverbindung, wenn das Gerät keine Meldungen mehr sendet.",
         "data": {
           "update_watchdog": "Update-Watchdog aktivieren",
           "missed_package_count": "Schwellenwert für verpasste Updates"
         },
         "data_description": {
-          "missed_package_count": "Ein höherer Wert hält Geräte, die selten melden, länger online, bevor sie als nicht verfügbar markiert werden. Das ist besonders für Geräte wie den AC3039 im Standby nützlich."
+          "update_watchdog": "Verbindung automatisch wiederherstellen, wenn das Gerät keine Statusaktualisierungen mehr sendet.",
+          "missed_package_count": "Anzahl aufeinanderfolgender verpasster Aktualisierungsintervalle, bevor der Watchdog die Verbindung wiederherstellt. Erhöhen Sie diesen Wert, wenn Ihr Gerät selten meldet, z. B. im Standby-Modus."
         }
+      },
+      "nudge": {
+        "title": "Watchdog-Einstellungen",
+        "description": "Konfigurieren Sie die automatische Wiederverbindung, wenn das Gerät keine Meldungen mehr sendet. Dieses Modell verwendet ein festes 30-Minuten-Watchdog-Intervall.",
+        "data": {
+          "update_watchdog": "Update-Watchdog aktivieren"
+        },
+        "data_description": {
+          "update_watchdog": "Verbindung automatisch wiederherstellen, wenn das Gerät keine Statusaktualisierungen mehr sendet."
+        }
+      }
+    }
+  },
+  "selector": {
+    "missed_package_count": {
+      "unit_of_measurement": {
+        "intervals": "Intervalle"
       }
     }
   },
