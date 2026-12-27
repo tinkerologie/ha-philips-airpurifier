@@ -11,6 +11,7 @@ from custom_components.philips_airpurifier.const import (
     CONF_DEVICE_ID,
     CONF_MODEL,
     CONF_STATUS,
+    CONF_UPDATE_WATCHDOG,
     DOMAIN,
     PhilipsApi,
 )
@@ -237,6 +238,8 @@ async def _setup_entry_for_model(
     hass: HomeAssistant,
     model: str,
     status: dict[str, Any],
+    *,
+    options: dict[str, Any] | None = None,
 ) -> tuple[MockConfigEntry, AsyncMock]:
     """Set up a full integration entry for a model and return the entry and set_control_values mock."""
     client = MagicMock()
@@ -252,6 +255,7 @@ async def _setup_entry_for_model(
             CONF_DEVICE_ID: TEST_DEVICE_ID,
             CONF_STATUS: dict(status),
         },
+        options=options or {},
         unique_id=f"{model}-{TEST_DEVICE_ID}",
     )
     entry.add_to_hass(hass)
@@ -347,6 +351,37 @@ async def test_ac2959_auto_plus_switch_omitted_when_key_missing(hass: HomeAssist
     )
 
     assert set(_switch_entries(hass, entry.entry_id)) == {"child_lock"}
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_ac2959_auto_plus_switch_added_when_key_arrives_after_cached_startup(
+    hass: HomeAssistant,
+) -> None:
+    """AC2959 starting from cached CONF_STATUS adds Auto+ once a later push reports D03180."""
+    cached_status = {"pwr": "1", "mode": "AG", "cl": False}
+    entry, _ = await _setup_entry_for_model(
+        hass,
+        "AC2959",
+        cached_status,
+        options={CONF_UPDATE_WATCHDOG: False},
+    )
+
+    assert set(_switch_entries(hass, entry.entry_id)) == {"child_lock"}
+
+    # A push still lacking D03180 leaves the switch unregistered.
+    entry.runtime_data.async_set_updated_data({**cached_status, "pm25": 5})
+    await hass.async_block_till_done()
+    assert set(_switch_entries(hass, entry.entry_id)) == {"child_lock"}
+
+    # First push reporting D03180 dynamically registers the Auto+ switch.
+    entry.runtime_data.async_set_updated_data({**cached_status, PhilipsApi.NEW2_AUTO_PLUS_AI: 1})
+    await hass.async_block_till_done()
+    switches = _switch_entries(hass, entry.entry_id)
+    assert set(switches) == {"child_lock", "auto_plus"}
+    _assert_state(hass, switches["auto_plus"].entity_id, STATE_ON)
+
+    # Unloading after listener self-unsubscribed must not raise.
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("model", ["AC2936", "AC2939", "AC2958"])

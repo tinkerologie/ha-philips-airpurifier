@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import logging
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import ATTR_DEVICE_CLASS, CONF_ENTITY_CATEGORY
+from homeassistant.core import callback
 
 from .const import SWITCH_OFF, SWITCH_ON, SWITCH_TYPES, FanAttributes, PhilipsApi
 from .entity import PhilipsAirPurifierEntity
@@ -37,11 +39,44 @@ async def async_setup_entry(
     model_config = coordinator.model_config
     status = coordinator.data or {}
 
-    async_add_entities(
-        PhilipsSwitch(coordinator, kind)
+    initial_kinds = [
+        kind
         for kind in SWITCH_TYPES
         if kind in model_config.switches and (kind not in _STATUS_GATED_SWITCHES or kind in status)
-    )
+    ]
+    async_add_entities(PhilipsSwitch(coordinator, kind) for kind in initial_kinds)
+
+    pending_gated = [
+        kind
+        for kind in SWITCH_TYPES
+        if kind in model_config.switches and kind in _STATUS_GATED_SWITCHES and kind not in status
+    ]
+    if not pending_gated:
+        return
+
+    unsub: Callable[[], None] | None = None
+
+    @callback
+    def _unsubscribe() -> None:
+        nonlocal unsub
+        if unsub is not None:
+            remove, unsub = unsub, None
+            remove()
+
+    @callback
+    def _async_add_discovered_switches() -> None:
+        current_status = coordinator.data or {}
+        discovered = [kind for kind in pending_gated if kind in current_status]
+        if not discovered:
+            return
+        for kind in discovered:
+            pending_gated.remove(kind)
+        async_add_entities(PhilipsSwitch(coordinator, kind) for kind in discovered)
+        if not pending_gated:
+            _unsubscribe()
+
+    unsub = coordinator.async_add_listener(_async_add_discovered_switches)
+    entry.async_on_unload(_unsubscribe)
 
 
 class PhilipsSwitch(PhilipsAirPurifierEntity, SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
