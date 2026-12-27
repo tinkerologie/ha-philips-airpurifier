@@ -42,5 +42,5 @@
   "requirements": [
     "philips-airctrl==1.6.1"
   ],
-  "version": "2026.12.0"
+  "version": "2026.12.1"
 }
