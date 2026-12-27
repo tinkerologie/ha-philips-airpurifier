@@ -116,7 +116,7 @@ Match the model code on your device label. Available entities depend on the mode
 - **AC0850.** Variants /11, /20, /31, /41, /70, /81, and /85 are listed. For /11, /20, /31, /41, and /70, the integration distinguishes `AWS_Philips_AIR` from `AWS_Philips_AIR_Combo`.
 - **AC3854 and AC3858.** AC3854 variants are /25, /50, and /51. AC3858 variants are /50, /51, /83, and /86.
 - **AMF765 and AMF870.** The Oscillation number entity sets the angle. Set it to `0°` to stop or to `30°` through `350°` in `5°` steps. The fan oscillation toggle restores the last reported angle or uses `90°` if none is known.
-- **CX3550, CX5120, and CX7550.** Push-only firmware can require a brief display backlight change during setup or reconnect to make the device send status. The CX5120 change is unreleased and was verified on CX5120/11 firmware 0.4.9. The CX3550 change is unreleased and was verified on CX3550/01 firmware 0.1.4 (`AWS_Philips_AIR_Combo@86`).
+- **CX3550, CX5120, and CX7550.** Push-only firmware can require a brief display backlight change during setup or reconnect to make the device send status. Discovery and the first setup cannot read the display setting before that change, so a display that was off ends up on. Later reconnects restore the last setting that the device reported. The CX5120 change is unreleased and was verified on CX5120/11 firmware 0.4.9. The CX3550 change is unreleased and was verified on CX3550/01 firmware 0.1.4 (`AWS_Philips_AIR_Combo@86`).
 - **CX7550.** Use the Philips Air+ app to join Wi-Fi. In standby, firmware keeps the display backlight dim and ignores commands to turn it off. The **Standby temperature display** switch controls the temperature readout separately.
 
 </details>
