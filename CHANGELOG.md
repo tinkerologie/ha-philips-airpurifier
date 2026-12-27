@@ -7,6 +7,8 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-27
+
 ### Added
 
 - Added the Auto+ switch (`D03180`) for `AC2959` devices via a dedicated model configuration,
