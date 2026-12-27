@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import ATTR_DEVICE_CLASS, CONF_ENTITY_CATEGORY
 
-from .const import SWITCH_OFF, SWITCH_ON, SWITCH_TYPES, FanAttributes
+from .const import SWITCH_OFF, SWITCH_ON, SWITCH_TYPES, FanAttributes, PhilipsApi
 from .entity import PhilipsAirPurifierEntity
 
 if TYPE_CHECKING:
@@ -22,6 +22,10 @@ _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
 
+# Firmware-dependent switches that are only registered when the device actually
+# reports the key in its status payload (e.g. AC2959 Auto+ on Ms2106+).
+_STATUS_GATED_SWITCHES = frozenset({PhilipsApi.NEW2_AUTO_PLUS_AI})
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -31,8 +35,13 @@ async def async_setup_entry(
     """Set up switch entities."""
     coordinator = entry.runtime_data
     model_config = coordinator.model_config
+    status = coordinator.data or {}
 
-    async_add_entities(PhilipsSwitch(coordinator, kind) for kind in SWITCH_TYPES if kind in model_config.switches)
+    async_add_entities(
+        PhilipsSwitch(coordinator, kind)
+        for kind in SWITCH_TYPES
+        if kind in model_config.switches and (kind not in _STATUS_GATED_SWITCHES or kind in status)
+    )
 
 
 class PhilipsSwitch(PhilipsAirPurifierEntity, SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
