@@ -16,8 +16,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .client import async_create_client, async_fetch_status_with_nudge, async_open_client_with_nudge
 from .const import CONF_STATUS, DEFAULT_MISSED_PACKAGE_COUNT, DOMAIN
-from .device_models import DEVICE_MODELS
-from .model import ApiGeneration, DeviceInformation, DeviceModelConfig
+from .device_models import get_model_config
+from .model import DeviceInformation, DeviceModelConfig
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -207,13 +207,7 @@ class PhilipsAirPurifierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def model_config(self) -> DeviceModelConfig:
         """Return the device model configuration."""
-        model = self.device_info.model
-        model_family = model[:6]
-        if model in DEVICE_MODELS:
-            return DEVICE_MODELS[model]
-        if model_family in DEVICE_MODELS:
-            return DEVICE_MODELS[model_family]
-        return DeviceModelConfig(api_generation=ApiGeneration.GEN1)
+        return get_model_config(self.device_info.model)
 
     async def async_set_control_value(self, key: str, value: Any) -> None:
         """Set a single control value on the device."""

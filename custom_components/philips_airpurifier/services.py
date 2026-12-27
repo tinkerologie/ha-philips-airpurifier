@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-import probatio as vol
+import probatio
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, ENTITY_MATCH_ALL
@@ -27,10 +27,10 @@ SERVICE_SET_CHILD_LOCK = "set_child_lock"
 # Both actions take a target (entity, device, area, ...), which Home Assistant
 # merges into the call data before validating it, so the target fields must be
 # part of the schema. Without them every targeted call is rejected.
-FILTER_RESET_SCHEMA = vol.Schema(
+FILTER_RESET_SCHEMA = probatio.Schema(
     {
         **cv.ENTITY_SERVICE_FIELDS,
-        vol.Optional("filter_type", default="all"): vol.In(
+        probatio.Optional("filter_type", default="all"): probatio.In(
             [
                 "all",
                 "pre_filter",
@@ -39,14 +39,14 @@ FILTER_RESET_SCHEMA = vol.Schema(
                 "nanoprotect_filter",
             ]
         ),
-        vol.Optional("reset_maintenance_schedule", default=True): cv.boolean,
+        probatio.Optional("reset_maintenance_schedule", default=True): cv.boolean,
     }
 )
 
-SET_CHILD_LOCK_SCHEMA = vol.Schema(
+SET_CHILD_LOCK_SCHEMA = probatio.Schema(
     {
         **cv.ENTITY_SERVICE_FIELDS,
-        vol.Required("enabled"): cv.boolean,
+        probatio.Required("enabled"): cv.boolean,
     }
 )
 

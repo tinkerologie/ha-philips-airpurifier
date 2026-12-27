@@ -13,6 +13,7 @@ import pytest
 
 from custom_components.philips_airpurifier import client as client_module
 from custom_components.philips_airpurifier.client import (
+    async_create_client,
     async_fetch_device_info,
     async_fetch_status_with_nudge,
     async_open_client_with_nudge,
@@ -34,8 +35,11 @@ async def _aiter_raises(exc: Exception) -> AsyncIterator[Any]:
     raise exc
 
 
-async def test_async_fetch_device_info_returns_library_info() -> None:
-    """Device info comes from CoAPClient.get_device_info with sync disabled."""
+async def test_async_fetch_device_info_returns_library_info(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Device info comes from CoAPClient.get_device_info with sync disabled and UDP transports."""
+    monkeypatch.setattr(client_module, "_resolve_udp_transports", lambda: ["simple6"])
     info = {"modelid": "CX7550/01", "name": "Büro", "device_id": "abc"}
     client = MagicMock()
     client.get_device_info = AsyncMock(return_value=info)
@@ -45,7 +49,7 @@ async def test_async_fetch_device_info_returns_library_info() -> None:
     result = await async_fetch_device_info("1.2.3.4", create_client=create)
 
     assert result == info
-    create.assert_awaited_once_with("1.2.3.4", sync=False)
+    create.assert_awaited_once_with("1.2.3.4", sync=False, transports=["simple6"])
     client.shutdown.assert_awaited()
 
 
@@ -80,14 +84,17 @@ async def test_async_fetch_device_info_times_out_and_shuts_down() -> None:
     client.shutdown.assert_awaited()
 
 
-async def test_async_fetch_device_info_propagates_create_failure() -> None:
+async def test_async_fetch_device_info_propagates_create_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A failing client creation propagates and no client is created to shut down."""
+    monkeypatch.setattr(client_module, "_resolve_udp_transports", lambda: ["simple6"])
     create = AsyncMock(side_effect=TimeoutError("connect timed out"))
 
     with pytest.raises(TimeoutError, match="connect timed out"):
         await async_fetch_device_info("1.2.3.4", create_client=create)
 
-    create.assert_awaited_once_with("1.2.3.4", sync=False)
+    create.assert_awaited_once_with("1.2.3.4", sync=False, transports=["simple6"])
 
 
 async def test_async_open_client_with_nudge_handoff_keeps_client_open() -> None:
@@ -430,24 +437,57 @@ async def test_nudge_fails_immediately_when_final_attempt_observation_ends(
 
 @pytest.fixture(autouse=True)
 def _reset_aiocoap_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reset aiocoap transport env readiness and environment variable."""
-    import custom_components.philips_airpurifier.client as client_module
-
-    monkeypatch.setattr(client_module, "_aiocoap_transport_env_ready", False)
+    """Reset cached aiocoap client transports and environment override."""
+    monkeypatch.setattr(client_module, "_aiocoap_default_transports", None)
     monkeypatch.delenv("AIOCOAP_CLIENT_TRANSPORT", raising=False)
 
 
-async def test_async_prepare_aiocoap_client_transport_env_preloads_tinydtls_suppressing_warning(
+async def test_default_transports_filter_to_udp_without_mutating_env(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Test that aiocoap transport preparation preloads tinydtls and suppresses the SyntaxWarning."""
-    import custom_components.philips_airpurifier.client as client_module
+    """Default transport resolution keeps only UDP transports and leaves os.environ untouched."""
+    from types import SimpleNamespace
 
-    monkeypatch.setattr(
-        client_module,
-        "_resolve_aiocoap_client_transport_env",
-        lambda: "tinydtls:oscore:udp6",
+    dummy_defaults = SimpleNamespace(
+        get_default_clienttransports=lambda **kw: [
+            "oscore",
+            "tinydtls",
+            "tcpclient",
+            "tlsclient",
+            "ws",
+            "udp6",
+        ]
     )
+    with patch.dict("sys.modules", {"aiocoap.defaults": dummy_defaults}):
+        transports = await client_module._async_get_coap_client_transports()
+        # Second call uses cached value without re-resolving.
+        cached = await client_module._async_get_coap_client_transports()
+
+    assert transports == ["udp6"]
+    assert cached == ["udp6"]
+    assert "AIOCOAP_CLIENT_TRANSPORT" not in os.environ
+
+
+@pytest.mark.parametrize(("platform", "expected"), [("linux", ["udp6"]), ("darwin", ["simple6"])])
+def test_resolve_udp_transports_fallback_when_empty(
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    expected: list[str],
+) -> None:
+    """Fall back to the platform UDP transport when aiocoap defaults yield no UDP transports."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(client_module.sys, "platform", platform)
+    dummy_defaults = SimpleNamespace(get_default_clienttransports=lambda **kw: ["tcpclient"])
+    with patch.dict("sys.modules", {"aiocoap.defaults": dummy_defaults}):
+        assert client_module._resolve_udp_transports() == expected
+
+
+async def test_explicit_env_override_preloads_tinydtls_suppressing_warning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Explicit AIOCOAP_CLIENT_TRANSPORT containing tinydtls preloads safely without SyntaxWarning."""
+    monkeypatch.setenv("AIOCOAP_CLIENT_TRANSPORT", "tinydtls:udp6")
 
     def _mock_import(name: str) -> None:
         if name == "aiocoap.transports.tinydtls":
@@ -463,114 +503,108 @@ async def test_async_prepare_aiocoap_client_transport_env_preloads_tinydtls_supp
 
     with warnings.catch_warnings(record=True) as recorded:
         warnings.simplefilter("always")
-        await client_module._async_prepare_aiocoap_client_transport_env()
+        transports = await client_module._async_get_coap_client_transports()
 
     assert not any(issubclass(w.category, SyntaxWarning) for w in recorded)
-    assert os.environ.get("AIOCOAP_CLIENT_TRANSPORT") == "tinydtls:oscore:udp6"
-    assert client_module._aiocoap_transport_env_ready is True
+    assert transports == ["tinydtls", "udp6"]
 
 
-async def test_async_prepare_aiocoap_client_transport_env_without_tinydtls(
+async def test_explicit_env_override_without_tinydtls_skips_preload(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Test that transports without tinydtls do not trigger a preload import."""
-    import custom_components.philips_airpurifier.client as client_module
-
-    monkeypatch.setattr(
-        client_module,
-        "_resolve_aiocoap_client_transport_env",
-        lambda: "oscore:udp6",
-    )
+    """Explicit AIOCOAP_CLIENT_TRANSPORT without tinydtls does not import tinydtls."""
+    monkeypatch.setenv("AIOCOAP_CLIENT_TRANSPORT", "simple6")
     imported: list[str] = []
     monkeypatch.setattr(client_module.importlib, "import_module", imported.append)
 
-    await client_module._async_prepare_aiocoap_client_transport_env()
+    transports = await client_module._async_get_coap_client_transports()
 
     assert imported == []
-    assert os.environ.get("AIOCOAP_CLIENT_TRANSPORT") == "oscore:udp6"
-    assert client_module._aiocoap_transport_env_ready is True
+    assert transports == ["simple6"]
 
 
-async def test_async_prepare_aiocoap_client_transport_env_preserves_existing_override(
+async def test_explicit_env_override_handles_tinydtls_import_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Test that an existing AIOCOAP_CLIENT_TRANSPORT is preserved and preloaded if needed."""
-    import custom_components.philips_airpurifier.client as client_module
-
-    monkeypatch.setenv("AIOCOAP_CLIENT_TRANSPORT", "tinydtls:custom")
-    resolver_called = False
-
-    def _resolver() -> str | None:
-        nonlocal resolver_called
-        resolver_called = True
-        return "different"
-
-    monkeypatch.setattr(client_module, "_resolve_aiocoap_client_transport_env", _resolver)
-    imported: list[str] = []
-    monkeypatch.setattr(client_module.importlib, "import_module", imported.append)
-
-    await client_module._async_prepare_aiocoap_client_transport_env()
-
-    assert not resolver_called
-    assert os.environ.get("AIOCOAP_CLIENT_TRANSPORT") == "tinydtls:custom"
-    assert "aiocoap.transports.tinydtls" in imported
-    assert client_module._aiocoap_transport_env_ready is True
-
-
-async def test_async_prepare_aiocoap_client_transport_env_handles_import_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Test that import failures during preload do not prevent readiness."""
-    import custom_components.philips_airpurifier.client as client_module
-
-    monkeypatch.setattr(
-        client_module,
-        "_resolve_aiocoap_client_transport_env",
-        lambda: "tinydtls:udp6",
-    )
+    """Import errors when preloading tinydtls do not block transport resolution."""
+    monkeypatch.setenv("AIOCOAP_CLIENT_TRANSPORT", "tinydtls:udp6")
 
     def _raising_import(name: str) -> None:
         raise ImportError("No module named tinydtls")
 
     monkeypatch.setattr(client_module.importlib, "import_module", _raising_import)
 
-    await client_module._async_prepare_aiocoap_client_transport_env()
-
-    assert os.environ.get("AIOCOAP_CLIENT_TRANSPORT") == "tinydtls:udp6"
-    assert client_module._aiocoap_transport_env_ready is True
+    assert await client_module._async_get_coap_client_transports() == ["tinydtls", "udp6"]
 
 
-def test_resolve_aiocoap_client_transport_env_empty(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Return None when default client transports list is empty."""
-    from types import SimpleNamespace
-
-    import custom_components.philips_airpurifier.client as client_module
-
-    dummy_defaults = SimpleNamespace(get_default_clienttransports=lambda **kw: [])
-    monkeypatch.setattr("aiocoap.defaults", dummy_defaults, raising=False)
-    with patch.dict("sys.modules", {"aiocoap.defaults": dummy_defaults}):
-        assert client_module._resolve_aiocoap_client_transport_env() is None
-
-
-async def test_async_prepare_aiocoap_client_transport_env_concurrent(
+async def test_explicit_env_override_blank_falls_back_to_udp_resolution(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Concurrent preparation calls safely hit the double-check lock."""
-    import custom_components.philips_airpurifier.client as client_module
+    """Whitespace/colon-only AIOCOAP_CLIENT_TRANSPORT falls back to UDP transport resolution."""
+    monkeypatch.setenv("AIOCOAP_CLIENT_TRANSPORT", " : ")
+    monkeypatch.setattr(client_module, "_resolve_udp_transports", lambda: ["simple6"])
 
+    assert await client_module._async_get_coap_client_transports() == ["simple6"]
+
+
+async def test_async_get_coap_client_transports_concurrent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Concurrent transport lookups safely reuse the lock-protected cache."""
     original_worker = client_module._prepare_aiocoap_transports_worker
 
-    def _slow_worker(env: str | None) -> str | None:
+    def _slow_worker(env: str | None) -> list[str]:
         import time
 
         time.sleep(0.01)
         return original_worker(env)
 
     monkeypatch.setattr(client_module, "_prepare_aiocoap_transports_worker", _slow_worker)
-    monkeypatch.setattr(client_module, "_resolve_aiocoap_client_transport_env", lambda: "oscore:udp6")
+    monkeypatch.setattr(client_module, "_resolve_udp_transports", lambda: ["udp6"])
 
-    await asyncio.gather(
-        client_module._async_prepare_aiocoap_client_transport_env(),
-        client_module._async_prepare_aiocoap_client_transport_env(),
+    results = await asyncio.gather(
+        client_module._async_get_coap_client_transports(),
+        client_module._async_get_coap_client_transports(),
     )
-    assert client_module._aiocoap_transport_env_ready is True
+    assert results == [["udp6"], ["udp6"]]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        TypeError(
+            "Can't instantiate abstract class TCPClient without an implementation "
+            "for abstract method 'fill_or_recognize_remote'"
+        ),
+        AttributeError("type object 'MessageInterfaceUDP6' has no attribute 'create_client_transport_endpoint'"),
+    ],
+)
+async def test_async_create_client_falls_back_to_simple6_on_transport_incompatibility(
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+) -> None:
+    """Fall back to simple6 when the preferred transport hits an aiocoap compatibility error (#265)."""
+    monkeypatch.setattr(client_module, "_resolve_udp_transports", lambda: ["udp6"])
+    client = MagicMock()
+    create = AsyncMock(side_effect=[error, client])
+
+    result = await async_create_client("1.2.3.4", create_client=create)
+
+    assert result is client
+    assert create.await_args_list == [
+        call("1.2.3.4", transports=["udp6"]),
+        call("1.2.3.4", transports=["simple6"]),
+    ]
+
+
+async def test_async_create_client_propagates_error_when_already_using_simple6(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Do not retry infinitely when simple6 itself fails with TypeError/AttributeError."""
+    monkeypatch.setattr(client_module, "_resolve_udp_transports", lambda: ["simple6"])
+    create = AsyncMock(side_effect=TypeError("unexpected transport error"))
+
+    with pytest.raises(TypeError, match="unexpected transport error"):
+        await async_create_client("1.2.3.4", create_client=create)
+
+    create.assert_awaited_once_with("1.2.3.4", transports=["simple6"])

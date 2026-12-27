@@ -9,6 +9,12 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Changed
 
+- Modernized the watchdog options flow for Home Assistant 2026.12+: switched to `BooleanSelector`
+  and `NumberSelector` (`box` mode with translated `intervals` unit), dynamically hid **Missed
+  update threshold** via `visible=` when the watchdog is disabled, omitted the threshold on
+  status-nudge models (which use a fixed 30-minute window), made options copy model-agnostic with
+  `data_description` on every field, aligned `README.md` labels, and replaced `import probatio as vol`
+  with `import probatio` (#267).
 - Prepared the integration and test suite for Home Assistant 2027.1.x+ readiness: raised the
   minimum supported Home Assistant version to `2026.12.0` (development lock synced to
   `2026.12.3`), added `categories` and `connectivity` metadata to `manifest.json`, deduplicated
@@ -24,6 +30,14 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Fixed
 
+- Restricted `CoAPClient.create` calls to plain UDP CoAP transports (`udp6`/`simple6`) via
+  `philips-airctrl`'s `transports` parameter with automatic fallback to `simple6` on transport
+  incompatibility, avoiding unused TCP/TLS/DTLS transports and preventing `TCPClient` abstract
+  method errors when `aiocoap` is upgraded in-process to `0.4.18+` (#265).
+- Fixed the watchdog options flow pre-filling `3` instead of a model's configured default (e.g.
+  `10` on `AC3039`), omitting the override when matching the model default, and preserving
+  unrelated `entry.options` keys (such as `filter_warning_acknowledged`) and saved thresholds
+  when disabling the watchdog (#267).
 - CX3550 fans with firmware 0.1.4 (`AWS_Philips_AIR_Combo@86`) never answer a status read and
   only push on a real state change, so setup timed out with `cannot_connect`. The CX3550 now
   declares the same status nudge as the CX5120, which toggles the display backlight (`D03105`)

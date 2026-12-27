@@ -6,21 +6,26 @@ import asyncio
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
+import probatio
 import pytest
 
 from custom_components.philips_airpurifier.const import (
     CONF_DEVICE_ID,
     CONF_MAC,
+    CONF_MISSED_PACKAGE_COUNT,
     CONF_MODEL,
     CONF_STATUS,
     CONF_UPDATE_WATCHDOG,
     DOMAIN,
+    OPT_FILTER_WARNING_ACK,
     PhilipsApi,
 )
+from homeassistant import data_entry_flow
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .const import (
@@ -1483,7 +1488,7 @@ async def test_user_flow_model_family_supported_branch(hass: HomeAssistant) -> N
 async def test_options_flow_update_watchdog_available(
     hass: HomeAssistant,
 ) -> None:
-    """Test update watchdog option is available for devices."""
+    """Test update watchdog option uses 2026.12 selectors and conditional visibility."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -1501,12 +1506,34 @@ async def test_options_flow_update_watchdog_available(
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
+    data_schema = result["data_schema"]
+    assert data_schema is not None
+    serialized = probatio.to_field_list(data_schema, custom_serializer=cv.custom_serializer)
+    data_entry_flow.add_visible_conditions_to_serialized_schema(data_schema, serialized)
+    fields = {field["name"]: field for field in serialized}
+
+    assert fields[CONF_UPDATE_WATCHDOG]["selector"] == {"boolean": {}}
+    assert fields[CONF_MISSED_PACKAGE_COUNT]["selector"] == {
+        "number": {
+            "min": 1.0,
+            "max": 20.0,
+            "step": 1.0,
+            "mode": "box",
+            "unit_of_measurement": "intervals",
+            "translation_key": CONF_MISSED_PACKAGE_COUNT,
+        }
+    }
+    assert fields[CONF_MISSED_PACKAGE_COUNT]["visible"] == {
+        "field": CONF_UPDATE_WATCHDOG,
+        "value": True,
+    }
+    assert fields[CONF_MISSED_PACKAGE_COUNT]["description"] == {"suggested_value": 3}
 
 
 async def test_options_flow_update_watchdog_can_be_disabled(
     hass: HomeAssistant,
 ) -> None:
-    """Test update watchdog can be disabled per device."""
+    """Test disabling watchdog preserves saved threshold and unrelated options."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -1515,6 +1542,11 @@ async def test_options_flow_update_watchdog_can_be_disabled(
             CONF_NAME: TEST_NAME,
             CONF_DEVICE_ID: TEST_DEVICE_ID,
             CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        options={
+            CONF_UPDATE_WATCHDOG: True,
+            CONF_MISSED_PACKAGE_COUNT: 8,
+            OPT_FILTER_WARNING_ACK: True,
         },
         unique_id=TEST_DEVICE_ID,
     )
@@ -1529,12 +1561,14 @@ async def test_options_flow_update_watchdog_can_be_disabled(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_UPDATE_WATCHDOG] is False
+    assert entry.options[CONF_MISSED_PACKAGE_COUNT] == 8
+    assert entry.options[OPT_FILTER_WARNING_ACK] is True
 
 
 async def test_options_flow_missed_package_count_can_be_configured(
     hass: HomeAssistant,
 ) -> None:
-    """Test the watchdog missed-packet threshold can be set per device."""
+    """Test threshold saves as int override and omits override when reset to model default."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -1549,11 +1583,98 @@ async def test_options_flow_missed_package_count_can_be_configured(
     entry.add_to_hass(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
-
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={CONF_UPDATE_WATCHDOG: True, "missed_package_count": 10},
+        user_input={CONF_UPDATE_WATCHDOG: True, CONF_MISSED_PACKAGE_COUNT: 10.0},
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["missed_package_count"] == 10
+    assert entry.options[CONF_MISSED_PACKAGE_COUNT] == 10
+    assert isinstance(entry.options[CONF_MISSED_PACKAGE_COUNT], int)
+
+    # Resetting back to the model default (3) removes the explicit override.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_UPDATE_WATCHDOG: True, CONF_MISSED_PACKAGE_COUNT: 3.0},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_MISSED_PACKAGE_COUNT not in entry.options
+
+
+async def test_options_flow_model_default_prefilled_and_not_clobbered(
+    hass: HomeAssistant,
+) -> None:
+    """Test AC3039 pre-fills its model default (10) and submitting unchanged keeps inheriting it."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: TEST_HOST,
+            CONF_MODEL: "AC3039",
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+    data_schema = result["data_schema"]
+    assert data_schema is not None
+    serialized = probatio.to_field_list(data_schema, custom_serializer=cv.custom_serializer)
+    fields = {field["name"]: field for field in serialized}
+    assert fields[CONF_MISSED_PACKAGE_COUNT]["description"] == {"suggested_value": 10}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_UPDATE_WATCHDOG: True, CONF_MISSED_PACKAGE_COUNT: 10},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_UPDATE_WATCHDOG] is True
+    assert CONF_MISSED_PACKAGE_COUNT not in entry.options
+
+
+async def test_options_flow_status_nudge_model_omits_threshold(
+    hass: HomeAssistant,
+) -> None:
+    """Test status-nudge models route to the nudge step without a threshold control."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: TEST_HOST,
+            CONF_MODEL: "CX7550",
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: MOCK_STATUS_GEN1,
+        },
+        options={OPT_FILTER_WARNING_ACK: True},
+        unique_id=TEST_DEVICE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "nudge"
+    data_schema = result["data_schema"]
+    assert data_schema is not None
+    serialized = probatio.to_field_list(data_schema, custom_serializer=cv.custom_serializer)
+    fields = {field["name"]: field for field in serialized}
+    assert list(fields) == [CONF_UPDATE_WATCHDOG]
+    assert fields[CONF_UPDATE_WATCHDOG]["selector"] == {"boolean": {}}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_UPDATE_WATCHDOG: False},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {
+        CONF_UPDATE_WATCHDOG: False,
+        OPT_FILTER_WARNING_ACK: True,
+    }

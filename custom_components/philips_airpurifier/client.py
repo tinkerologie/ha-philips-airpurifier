@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 import contextlib
 import importlib
 import logging
 import os
+import sys
 from typing import Any
 import warnings
 
@@ -21,27 +23,22 @@ _NUDGE_WRITE_TIMEOUT = 5.0
 _NUDGE_WAIT_TIMEOUT = 12.0
 _NUDGE_ATTEMPTS = 2
 _AIOCOAP_CLIENT_TRANSPORT_ENV = "AIOCOAP_CLIENT_TRANSPORT"
-_aiocoap_transport_env_ready = False
-_aiocoap_transport_env_lock = asyncio.Lock()
+_UDP_TRANSPORTS = frozenset({"udp6", "simple6"})
+_FALLBACK_UDP_TRANSPORT = "simple6"
+_aiocoap_default_transports: tuple[str, ...] | None = None
+_aiocoap_transport_lock = asyncio.Lock()
 
 
-def _preload_aiocoap_client_transports(transports: str | None) -> None:
-    """Preload aiocoap client transports in worker thread under a scoped warning filter.
+def _preload_aiocoap_client_transports(transports: Sequence[str]) -> None:
+    """Preload tinydtls in a worker thread under a scoped warning filter when requested.
 
     Upstream aiocoap's DTLSClientConnection._start() in tinydtls.py contains a
     'return' in a 'finally' block, which triggers a compile-time SyntaxWarning on
-    Python 3.14+. philips-airctrl uses only coap:// (plain UDP CoAP), not DTLS
-    (coaps://), but aiocoap pre-imports available client transports when
-    initializing the client context. Later, DTLSClientConnection._start() imports
-    DTLSSocket.
-
-    Preloading tinydtls here under a scoped filter suppresses the warning without
-    affecting transport availability or making DTLS usable. This workaround can
-    be removed once upstream aiocoap releases a fix for DTLSClientConnection._start().
-    Upstream reference: https://github.com/chrysn/aiocoap/issues
-    Integration reference: https://github.com/ruaan-deysel/ha-philips-airpurifier/issues/127
+    Python 3.14+. By default this integration selects only plain UDP transports
+    and never loads tinydtls, but users can still override transports via
+    AIOCOAP_CLIENT_TRANSPORT; preload tinydtls safely in that case.
     """
-    if not transports or "tinydtls" not in transports.split(":"):
+    if "tinydtls" not in transports:
         return
 
     with contextlib.suppress(Exception):
@@ -55,48 +52,79 @@ def _preload_aiocoap_client_transports(transports: str | None) -> None:
             importlib.import_module("aiocoap.transports.tinydtls")
 
 
-def _resolve_aiocoap_client_transport_env() -> str | None:
-    """Resolve aiocoap client transports as an env-var value."""
+def _resolve_udp_transports() -> list[str]:
+    """Return the platform's plain-UDP aiocoap client transport(s).
+
+    Philips devices only speak unencrypted CoAP over UDP (coap://). Restricting
+    client contexts to UDP transports avoids loading unused TCP/TLS/DTLS/OSCORE/WS
+    transports and prevents abstract-class errors such as TCPClient failing when
+    aiocoap is upgraded in-process without a restart (#265).
+    """
     with contextlib.suppress(Exception):
         # aiocoap does not ship stubs; keep this optional preload boundary dynamic.
         defaults_any: Any = importlib.import_module("aiocoap.defaults")
-        raw_transports = defaults_any.get_default_clienttransports(use_env=True)
-        transports = tuple(str(transport) for transport in raw_transports)
-        if transports:
-            return ":".join(transports)
-    return None
+        raw_transports = defaults_any.get_default_clienttransports(use_env=False)
+        udp_transports = [str(transport) for transport in raw_transports if str(transport) in _UDP_TRANSPORTS]
+        if udp_transports:
+            return udp_transports
+    return ["udp6"] if sys.platform == "linux" else [_FALLBACK_UDP_TRANSPORT]
 
 
-def _prepare_aiocoap_transports_worker(existing_env: str | None) -> str | None:
-    """Resolve and preload aiocoap client transports in a worker thread."""
-    if existing_env is None:
-        resolved = _resolve_aiocoap_client_transport_env()
-        effective = resolved
-    else:
-        resolved = None
-        effective = existing_env
-
-    _preload_aiocoap_client_transports(effective)
-    return resolved
+def _prepare_aiocoap_transports_worker(existing_env: str | None) -> list[str]:
+    """Resolve and prepare aiocoap client transports in a worker thread."""
+    if existing_env:
+        env_transports = [part.strip() for part in existing_env.split(":") if part.strip()]
+        if env_transports:
+            _preload_aiocoap_client_transports(env_transports)
+            return env_transports
+    return _resolve_udp_transports()
 
 
-async def _async_prepare_aiocoap_client_transport_env() -> None:
-    """Prepare aiocoap transport defaults outside the event loop."""
-    global _aiocoap_transport_env_ready
+async def _async_get_coap_client_transports() -> list[str]:
+    """Return the CoAP client transports to pass to philips-airctrl."""
+    global _aiocoap_default_transports
 
-    if _aiocoap_transport_env_ready:
-        return
+    existing_env = os.environ.get(_AIOCOAP_CLIENT_TRANSPORT_ENV)
+    if existing_env:
+        return await asyncio.to_thread(_prepare_aiocoap_transports_worker, existing_env)
 
-    async with _aiocoap_transport_env_lock:
-        if _aiocoap_transport_env_ready:
-            return
+    if _aiocoap_default_transports is not None:
+        return list(_aiocoap_default_transports)
 
-        existing_env = os.environ.get(_AIOCOAP_CLIENT_TRANSPORT_ENV)
-        resolved = await asyncio.to_thread(_prepare_aiocoap_transports_worker, existing_env)
-        if existing_env is None and resolved:
-            os.environ[_AIOCOAP_CLIENT_TRANSPORT_ENV] = resolved
+    async with _aiocoap_transport_lock:
+        if _aiocoap_default_transports is None:
+            resolved = await asyncio.to_thread(_prepare_aiocoap_transports_worker, None)
+            _aiocoap_default_transports = tuple(resolved)
+        return list(_aiocoap_default_transports)
 
-        _aiocoap_transport_env_ready = True
+
+async def _async_invoke_client_create(
+    creator: Any,
+    host: str,
+    *,
+    timeout: float,
+    sync: bool = True,
+) -> CoAPClient:
+    """Create a CoAP client with UDP-only transports and a simple6 fallback."""
+    transports = await _async_get_coap_client_transports()
+    kwargs: dict[str, Any] = {"transports": list(transports)}
+    if not sync:
+        kwargs["sync"] = False
+
+    try:
+        return await asyncio.wait_for(creator(host, **kwargs), timeout=timeout)
+    except (AttributeError, TypeError) as err:
+        if transports == [_FALLBACK_UDP_TRANSPORT]:
+            raise
+        _LOGGER.warning(
+            "CoAP client creation with transports %s failed (%s: %s); retrying with %s",
+            transports,
+            type(err).__name__,
+            err,
+            [_FALLBACK_UDP_TRANSPORT],
+        )
+        kwargs["transports"] = [_FALLBACK_UDP_TRANSPORT]
+        return await asyncio.wait_for(creator(host, **kwargs), timeout=timeout)
 
 
 async def async_create_client(
@@ -105,9 +133,8 @@ async def async_create_client(
     create_client: Any | None = None,
 ) -> CoAPClient:
     """Create a CoAP client for a host with timeout protection."""
-    await _async_prepare_aiocoap_client_transport_env()
     creator = create_client or CoAPClient.create
-    return await asyncio.wait_for(creator(host), timeout=timeout)
+    return await _async_invoke_client_create(creator, host, timeout=timeout)
 
 
 async def async_fetch_status(
@@ -142,9 +169,8 @@ async def async_fetch_device_info(
     ``sys/dev/status`` read, so this identifies a device whose status cannot be
     read directly.
     """
-    await _async_prepare_aiocoap_client_transport_env()
     creator = create_client or CoAPClient.create
-    client = await asyncio.wait_for(creator(host, sync=False), timeout=timeout)
+    client = await _async_invoke_client_create(creator, host, timeout=timeout, sync=False)
     try:
         return await asyncio.wait_for(client.get_device_info(), timeout=timeout)
     finally:

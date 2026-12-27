@@ -34,14 +34,32 @@
     "step": {
       "init": {
         "title": "Watchdog settings",
-        "description": "Adjust how long a device may go without reporting before it is treated as unavailable.",
+        "description": "Configure automatic reconnection when the device stops reporting.",
         "data": {
           "update_watchdog": "Enable update watchdog",
           "missed_package_count": "Missed update threshold"
         },
         "data_description": {
-          "missed_package_count": "A higher value keeps devices that report infrequently online for longer before they become unavailable. This is useful for devices like the AC3039 in stand-by mode."
+          "update_watchdog": "Automatically reconnect when the device stops pushing status updates.",
+          "missed_package_count": "Number of consecutive missed update intervals before the watchdog reconnects. Increase this if your device reports infrequently, such as in standby mode."
         }
+      },
+      "nudge": {
+        "title": "Watchdog settings",
+        "description": "Configure automatic reconnection when the device stops reporting. This model uses a fixed 30-minute watchdog interval.",
+        "data": {
+          "update_watchdog": "Enable update watchdog"
+        },
+        "data_description": {
+          "update_watchdog": "Automatically reconnect when the device stops pushing status updates."
+        }
+      }
+    }
+  },
+  "selector": {
+    "missed_package_count": {
+      "unit_of_measurement": {
+        "intervals": "intervals"
       }
     }
   },

@@ -6,13 +6,13 @@ import re
 from typing import Any
 
 from philips_airctrl import CoAPClient
-import probatio as vol
+import probatio
 
-from homeassistant import config_entries, exceptions
+from homeassistant import config_entries, data_entry_flow, exceptions
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.core import callback
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, selector
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
@@ -29,14 +29,14 @@ from .const import (
     CONF_MODEL,
     CONF_STATUS,
     CONF_UPDATE_WATCHDOG,
-    DEFAULT_MISSED_PACKAGE_COUNT,
     DOMAIN,
     MAX_MISSED_PACKAGE_COUNT,
     MIN_MISSED_PACKAGE_COUNT,
     PhilipsApi,
 )
-from .device_models import DEVICE_MODELS
+from .device_models import DEVICE_MODELS, get_model_config
 from .helpers import extract_model, extract_name
+from .model import DeviceModelConfig
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -95,9 +95,9 @@ class PhilipsAirPurifierConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._wifi_version: Any = None
         self._status: Any = None
 
-    def _get_schema(self, user_input: dict[str, Any]) -> vol.Schema:
+    def _get_schema(self, user_input: dict[str, Any]) -> probatio.Schema:
         """Provide schema for user input."""
-        return vol.Schema({vol.Required(CONF_HOST, default=user_input.get(CONF_HOST, "")): cv.string})
+        return probatio.Schema({probatio.Required(CONF_HOST, default=user_input.get(CONF_HOST, "")): cv.string})
 
     async def _async_probe_host(self, host: str) -> dict[str, Any]:
         """Fetch status from host and validate basic connectivity."""
@@ -510,44 +510,82 @@ class CannotConnect(exceptions.HomeAssistantError):
     """Error to indicate that the device could not be reached."""
 
 
+_OPTIONS_STANDARD_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_UPDATE_WATCHDOG, default=True): selector.BooleanSelector(),  # pyright: ignore[reportUnknownMemberType]
+        data_entry_flow.Required(
+            CONF_MISSED_PACKAGE_COUNT,
+            visible={"field": CONF_UPDATE_WATCHDOG, "value": True},
+        ): probatio.All(
+            selector.NumberSelector(  # pyright: ignore[reportUnknownMemberType]
+                selector.NumberSelectorConfig(
+                    min=MIN_MISSED_PACKAGE_COUNT,
+                    max=MAX_MISSED_PACKAGE_COUNT,
+                    step=1,
+                    mode=selector.NumberSelectorMode.BOX,
+                    unit_of_measurement="intervals",
+                    translation_key=CONF_MISSED_PACKAGE_COUNT,
+                )
+            ),
+            probatio.Coerce(int),
+        ),
+    }
+)
+
+_OPTIONS_NUDGE_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_UPDATE_WATCHDOG, default=True): selector.BooleanSelector(),  # pyright: ignore[reportUnknownMemberType]
+    }
+)
+
+
 class PhilipsAirPurifierOptionsFlow(OptionsFlowWithReload):
     """Handle Philips AirPurifier options."""
 
+    def _model_config(self) -> DeviceModelConfig:
+        """Return the model configuration for this config entry."""
+        return get_model_config(str(self.config_entry.data.get(CONF_MODEL, "")))
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manage Philips AirPurifier options."""
+        model_config = self._model_config()
+        if model_config.status_nudge:
+            return await self.async_step_nudge(user_input)
 
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            options = dict(self.config_entry.options)
+            options[CONF_UPDATE_WATCHDOG] = user_input[CONF_UPDATE_WATCHDOG]
+            if CONF_MISSED_PACKAGE_COUNT in user_input:
+                threshold = int(user_input[CONF_MISSED_PACKAGE_COUNT])
+                if threshold == model_config.missed_package_count:
+                    options.pop(CONF_MISSED_PACKAGE_COUNT, None)
+                else:
+                    options[CONF_MISSED_PACKAGE_COUNT] = threshold
+            return self.async_create_entry(data=options)
 
-        schema = vol.Schema(
-            {
-                vol.Required(
-                    CONF_UPDATE_WATCHDOG,
-                    default=self.config_entry.options.get(
-                        CONF_UPDATE_WATCHDOG,
-                        True,
-                    ),
-                ): bool,
-                vol.Required(
-                    CONF_MISSED_PACKAGE_COUNT,
-                    default=self.config_entry.options.get(
-                        CONF_MISSED_PACKAGE_COUNT,
-                        DEFAULT_MISSED_PACKAGE_COUNT,
-                    ),
-                ): vol.All(
-                    vol.Coerce(int),
-                    vol.Range(min=MIN_MISSED_PACKAGE_COUNT, max=MAX_MISSED_PACKAGE_COUNT),
-                ),
-            }
+        suggested_values = {
+            CONF_UPDATE_WATCHDOG: self.config_entry.options.get(CONF_UPDATE_WATCHDOG, True),
+            CONF_MISSED_PACKAGE_COUNT: self.config_entry.options.get(
+                CONF_MISSED_PACKAGE_COUNT,
+                model_config.missed_package_count,
+            ),
+        }
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(_OPTIONS_STANDARD_SCHEMA, suggested_values),
         )
-        schema = self.add_suggested_values_to_schema(
-            schema,
-            {
-                CONF_MISSED_PACKAGE_COUNT: self.config_entry.options.get(
-                    CONF_MISSED_PACKAGE_COUNT,
-                    DEFAULT_MISSED_PACKAGE_COUNT,
-                ),
-                CONF_UPDATE_WATCHDOG: self.config_entry.options.get(CONF_UPDATE_WATCHDOG, True),
-            },
+
+    async def async_step_nudge(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Manage watchdog options for status-nudge models."""
+        if user_input is not None:
+            options = dict(self.config_entry.options)
+            options[CONF_UPDATE_WATCHDOG] = user_input[CONF_UPDATE_WATCHDOG]
+            return self.async_create_entry(data=options)
+
+        suggested_values = {
+            CONF_UPDATE_WATCHDOG: self.config_entry.options.get(CONF_UPDATE_WATCHDOG, True),
+        }
+        return self.async_show_form(
+            step_id="nudge",
+            data_schema=self.add_suggested_values_to_schema(_OPTIONS_NUDGE_SCHEMA, suggested_values),
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
