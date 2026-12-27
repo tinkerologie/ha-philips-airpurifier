@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
+from custom_components.philips_airpurifier.const import (
+    CONF_DEVICE_ID,
+    CONF_MODEL,
+    CONF_STATUS,
+    CONF_UPDATE_WATCHDOG,
+    DOMAIN,
+    PhilipsApi,
+)
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
-from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON
+from homeassistant.const import ATTR_ENTITY_ID, CONF_HOST, CONF_NAME, STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .const import TEST_DEVICE_ID, TEST_MODEL
+from .const import TEST_DEVICE_ID, TEST_HOST, TEST_MODEL, TEST_NAME
 
 from tests.harness import MockConfigEntry
-
-if TYPE_CHECKING:
-    from unittest.mock import AsyncMock
 
 
 async def test_switch_setup(
@@ -224,3 +232,185 @@ async def test_switch_entity_category(
 
     # child_lock should have entity_category CONFIG
     assert child_lock_entry.entity_category == "config"
+
+
+async def _setup_entry_for_model(
+    hass: HomeAssistant,
+    model: str,
+    status: dict[str, Any],
+    *,
+    options: dict[str, Any] | None = None,
+) -> tuple[MockConfigEntry, AsyncMock]:
+    """Set up a full integration entry for a model and return the entry and set_control_values mock."""
+    client = MagicMock()
+    client.get_status = AsyncMock(return_value=(dict(status), 60))
+    client.set_control_values = AsyncMock(return_value=True)
+    client.shutdown = AsyncMock()
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: TEST_HOST,
+            CONF_MODEL: model,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: dict(status),
+        },
+        options=options or {},
+        unique_id=f"{model}-{TEST_DEVICE_ID}",
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch("custom_components.philips_airpurifier.CoAPClient.create", AsyncMock(return_value=client)),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.PhilipsAirPurifierCoordinator._start_observing",
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    return entry, client.set_control_values
+
+
+def _switch_entries(hass: HomeAssistant, entry_id: str) -> dict[str, er.RegistryEntry]:
+    """Return switch registry entries keyed by translation_key."""
+    entity_registry = er.async_get(hass)
+    entries = er.async_entries_for_config_entry(entity_registry, entry_id)
+    return {
+        entry.translation_key: entry
+        for entry in entries
+        if entry.domain == SWITCH_DOMAIN and entry.translation_key is not None
+    }
+
+
+def _assert_state(hass: HomeAssistant, entity_id: str, expected: str) -> None:
+    """Assert that an entity exists and has the expected state."""
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.state == expected
+
+
+async def test_ac2959_auto_plus_switch_registered_when_key_reported(hass: HomeAssistant) -> None:
+    """AC2959 registers Auto+ switch alongside child lock when D03180 is present."""
+    entry, _ = await _setup_entry_for_model(
+        hass,
+        "AC2959",
+        {"pwr": "1", "mode": "AG", "cl": False, PhilipsApi.NEW2_AUTO_PLUS_AI: 1},
+    )
+
+    switches = _switch_entries(hass, entry.entry_id)
+    assert set(switches) == {"child_lock", "auto_plus"}
+    _assert_state(hass, switches["auto_plus"].entity_id, STATE_ON)
+
+
+async def test_ac2959_auto_plus_switch_toggle_writes_d03180(hass: HomeAssistant) -> None:
+    """Turning AC2959 Auto+ off and on writes D03180 = 0 and 1."""
+    entry, set_control_values = await _setup_entry_for_model(
+        hass,
+        "AC2959",
+        {"pwr": "1", "mode": "AG", "cl": False, PhilipsApi.NEW2_AUTO_PLUS_AI: 1},
+    )
+    entity_id = _switch_entries(hass, entry.entry_id)["auto_plus"].entity_id
+
+    await hass.services.async_call(SWITCH_DOMAIN, "turn_off", {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    await hass.async_block_till_done()
+    set_control_values.assert_awaited_with(data={PhilipsApi.NEW2_AUTO_PLUS_AI: 0})
+    _assert_state(hass, entity_id, STATE_OFF)
+
+    await hass.services.async_call(SWITCH_DOMAIN, "turn_on", {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    await hass.async_block_till_done()
+    set_control_values.assert_awaited_with(data={PhilipsApi.NEW2_AUTO_PLUS_AI: 1})
+    _assert_state(hass, entity_id, STATE_ON)
+
+
+async def test_ac2959_auto_plus_switch_tracks_status_pushes(hass: HomeAssistant) -> None:
+    """Coordinator pushes for D03180 (0 and 1) update AC2959 Auto+ switch state."""
+    base_status = {"pwr": "1", "mode": "AG", "cl": False}
+    entry, _ = await _setup_entry_for_model(
+        hass,
+        "AC2959",
+        {**base_status, PhilipsApi.NEW2_AUTO_PLUS_AI: 1},
+    )
+    entity_id = _switch_entries(hass, entry.entry_id)["auto_plus"].entity_id
+
+    entry.runtime_data.async_set_updated_data({**base_status, PhilipsApi.NEW2_AUTO_PLUS_AI: 0})
+    await hass.async_block_till_done()
+    _assert_state(hass, entity_id, STATE_OFF)
+
+    entry.runtime_data.async_set_updated_data({**base_status, PhilipsApi.NEW2_AUTO_PLUS_AI: 1})
+    await hass.async_block_till_done()
+    _assert_state(hass, entity_id, STATE_ON)
+
+
+async def test_ac2959_auto_plus_switch_omitted_when_key_missing(hass: HomeAssistant) -> None:
+    """AC2959 without D03180 in status does not register a non-working Auto+ switch."""
+    entry, _ = await _setup_entry_for_model(
+        hass,
+        "AC2959",
+        {"pwr": "1", "mode": "AG", "cl": False},
+    )
+
+    assert set(_switch_entries(hass, entry.entry_id)) == {"child_lock"}
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_ac2959_auto_plus_switch_added_when_key_arrives_after_cached_startup(
+    hass: HomeAssistant,
+) -> None:
+    """AC2959 starting from cached CONF_STATUS adds Auto+ once a later push reports D03180."""
+    cached_status = {"pwr": "1", "mode": "AG", "cl": False}
+    entry, _ = await _setup_entry_for_model(
+        hass,
+        "AC2959",
+        cached_status,
+        options={CONF_UPDATE_WATCHDOG: False},
+    )
+
+    assert set(_switch_entries(hass, entry.entry_id)) == {"child_lock"}
+
+    # A push still lacking D03180 leaves the switch unregistered.
+    entry.runtime_data.async_set_updated_data({**cached_status, "pm25": 5})
+    await hass.async_block_till_done()
+    assert set(_switch_entries(hass, entry.entry_id)) == {"child_lock"}
+
+    # First push reporting D03180 dynamically registers the Auto+ switch.
+    entry.runtime_data.async_set_updated_data({**cached_status, PhilipsApi.NEW2_AUTO_PLUS_AI: 1})
+    await hass.async_block_till_done()
+    switches = _switch_entries(hass, entry.entry_id)
+    assert set(switches) == {"child_lock", "auto_plus"}
+    _assert_state(hass, switches["auto_plus"].entity_id, STATE_ON)
+
+    # Unloading after listener self-unsubscribed must not raise.
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("model", ["AC2936", "AC2939", "AC2958"])
+async def test_other_ac29xx_models_do_not_expose_auto_plus_switch(
+    hass: HomeAssistant,
+    model: str,
+) -> None:
+    """AC2936, AC2939, and AC2958 remain unchanged and do not register Auto+."""
+    entry, _ = await _setup_entry_for_model(
+        hass,
+        model,
+        {"pwr": "1", "mode": "AG", "cl": False, PhilipsApi.NEW2_AUTO_PLUS_AI: 1},
+    )
+
+    assert set(_switch_entries(hass, entry.entry_id)) == {"child_lock"}
+
+
+@pytest.mark.parametrize("model", ["AC3220", "AC4220"])
+@pytest.mark.parametrize("has_key", [True, False])
+async def test_gen3_auto_plus_switch_respects_status_key(
+    hass: HomeAssistant,
+    model: str,
+    has_key: bool,
+) -> None:
+    """Existing Gen3 models expose Auto+ when D03180 is present and skip it when absent."""
+    status: dict[str, Any] = {"D03102": 1, "D03103": 0, "D03130": 100}
+    if has_key:
+        status[PhilipsApi.NEW2_AUTO_PLUS_AI] = 1
+
+    entry, _ = await _setup_entry_for_model(hass, model, status)
+
+    assert ("auto_plus" in _switch_entries(hass, entry.entry_id)) is has_key

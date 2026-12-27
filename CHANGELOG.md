@@ -7,6 +7,12 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+### Added
+
+- Added the Auto+ switch (`D03180`) for `AC2959` devices via a dedicated model configuration,
+  gated on runtime key presence in `coordinator.data` so units whose firmware does not report
+  `D03180` do not receive a non-working switch (#264).
+
 ### Changed
 
 - Modernized the watchdog options flow for Home Assistant 2026.12+: switched to `BooleanSelector`

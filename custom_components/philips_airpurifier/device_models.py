@@ -538,12 +538,23 @@ _CONFIG_AC0950 = DeviceModelConfig(
     unavailable_filters=[PhilipsApi.FILTER_NANOPROTECT_PREFILTER],
 )
 
-# AC29xx config (shared by AC2936, AC2939, AC2958, AC2959)
+# AC29xx config (shared by AC2936, AC2939, AC2958)
 _CONFIG_AC29XX = DeviceModelConfig(
     api_generation=ApiGeneration.GEN1,
     preset_modes=_AC29XX_PRESET_MODES,
     speeds=_AC29XX_SPEEDS,
     switches=[PhilipsApi.CHILD_LOCK],
+    lights=[PhilipsApi.DISPLAY_BACKLIGHT, PhilipsApi.LIGHT_BRIGHTNESS],
+    selects=[PhilipsApi.PREFERRED_INDEX],
+)
+
+# AC2959 config (same as AC29xx plus the Auto+ switch D03180 verified on
+# AC2959/53 Ms2106; gated on key presence in switch.py for older firmware).
+_CONFIG_AC2959 = DeviceModelConfig(
+    api_generation=ApiGeneration.GEN1,
+    preset_modes=_AC29XX_PRESET_MODES,
+    speeds=_AC29XX_SPEEDS,
+    switches=[PhilipsApi.CHILD_LOCK, PhilipsApi.NEW2_AUTO_PLUS_AI],
     lights=[PhilipsApi.DISPLAY_BACKLIGHT, PhilipsApi.LIGHT_BRIGHTNESS],
     selects=[PhilipsApi.PREFERRED_INDEX],
 )
@@ -1007,7 +1018,7 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
     FanModel.AC2936: _CONFIG_AC29XX,
     FanModel.AC2939: _CONFIG_AC29XX,
     FanModel.AC2958: _CONFIG_AC29XX,
-    FanModel.AC2959: _CONFIG_AC29XX,
+    FanModel.AC2959: _CONFIG_AC2959,
     # =========================================================================
     # AC303x family
     # =========================================================================
