@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.climate import SWING_OFF, SWING_ON, ClimateEntity, ClimateEntityFeature, HVACMode
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 
-from .const import HEATER_TYPES, SWITCH_OFF, SWITCH_ON, FanAttributes, PresetMode
+from .const import HEATER_TYPES, SWITCH_OFF, SWITCH_ON, FanAttributes, FanFunction, PhilipsApi, PresetMode
 from .entity import PhilipsAirPurifierEntity
 
 if TYPE_CHECKING:
@@ -36,7 +36,11 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     model_config = coordinator.model_config
 
-    async_add_entities(PhilipsHeater(coordinator, kind) for kind in HEATER_TYPES if kind in model_config.heaters)
+    async_add_entities(
+        (PhilipsAMF970Heater if kind == PhilipsApi.NEW2_TARGET_TEMP_AMF970 else PhilipsHeater)(coordinator, kind)
+        for kind in HEATER_TYPES
+        if kind in model_config.heaters
+    )
 
 
 class PhilipsHeater(PhilipsAirPurifierEntity, ClimateEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -197,3 +201,49 @@ class PhilipsHeater(PhilipsAirPurifierEntity, ClimateEntity):  # pyright: ignore
         await self.coordinator.async_set_control_value(self._temperature_target_key, target)
         self._device_status[self._temperature_target_key] = target
         self._handle_coordinator_update()
+
+
+class PhilipsAMF970Heater(PhilipsHeater):
+    """Heat function of the AMF970, which never powers off its other functions."""
+
+    _attr_hvac_modes: list[HVACMode] = [HVACMode.OFF, HVACMode.HEAT]
+
+    @property
+    def hvac_mode(self) -> HVACMode | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+        """Return heat only while the heat function is active."""
+        return HVACMode.HEAT if self.is_on else HVACMode.OFF
+
+    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        """Start or stop the heat function."""
+        if hvac_mode == HVACMode.HEAT:
+            await self.async_turn_on()
+        else:
+            await self.async_turn_off()
+
+    @property
+    def is_on(self) -> bool | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+        """Return whether the powered device is in this function."""
+        return (
+            self._device_status.get(self._power_key) == self._description[FanAttributes.ON]
+            and self._device_status.get(self._description[FanAttributes.FUNCTION])
+            == self._description[FanFunction.HEATING]
+        )
+
+    async def _async_write(self, values: dict[str, Any]) -> None:
+        await self.coordinator.async_set_control_values(values)
+        self._device_status.update(values)
+        self._handle_coordinator_update()
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Power on and select this function."""
+        await self._async_write(
+            {
+                self._power_key: self._description[FanAttributes.ON],
+                self._description[FanAttributes.FUNCTION]: self._description[FanFunction.HEATING],
+            }
+        )
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Return to circulation; do nothing when another function is active."""
+        if self.is_on:
+            await self._async_write({self._description[FanAttributes.FUNCTION]: self._description[FanAttributes.IDLE]})

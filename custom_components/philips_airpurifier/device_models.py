@@ -1446,6 +1446,38 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         ],
     ),
     # =========================================================================
+    # AMF970 (4-in-1: purifier, fan, heater, humidifier; push-only firmware)
+    # =========================================================================
+    FanModel.AMF970: DeviceModelConfig(
+        api_generation=ApiGeneration.GEN3,
+        preset_modes=_AMFXXX_PRESET_MODES,
+        speeds=_AMFXXX_SPEEDS,
+        lights=[PhilipsApi.NEW2_DISPLAY_BACKLIGHT3],
+        switches=[
+            PhilipsApi.NEW2_BEEP,
+            PhilipsApi.NEW2_STANDBY_SENSORS,
+            PhilipsApi.NEW2_AUTO_PLUS_AI,
+        ],
+        selects=[
+            PhilipsApi.NEW2_GAS_PREFERRED_INDEX,
+            PhilipsApi.NEW2_FUNCTION_AMF970,
+        ],
+        humidifiers=[PhilipsApi.NEW2_HUMIDITY_TARGET_AMF970],
+        heaters=[PhilipsApi.NEW2_TARGET_TEMP_AMF970],
+        numbers=[
+            PhilipsApi.NEW2_OSCILLATION,
+            PhilipsApi.NEW2_TARGET_TEMP,
+        ],
+        oscillation={
+            PhilipsApi.NEW2_OSCILLATION: PhilipsApi.OSCILLATION_MAP5,
+        },
+        oscillation_is_angle=True,
+        status_nudge=[
+            (PhilipsApi.NEW2_STATUS_REQUEST, 0),
+            (PhilipsApi.NEW2_STATUS_REQUEST, 1),
+        ],
+    ),
+    # =========================================================================
     # CX3120
     # =========================================================================
     FanModel.CX3120: DeviceModelConfig(

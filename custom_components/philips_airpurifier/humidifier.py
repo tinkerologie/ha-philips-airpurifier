@@ -16,7 +16,7 @@ from homeassistant.components.humidifier import (
     HumidifierEntityFeature,
 )
 
-from .const import HUMIDIFIER_TYPES, FanAttributes, FanFunction
+from .const import HUMIDIFIER_TYPES, FanAttributes, FanFunction, PhilipsApi
 from .entity import PhilipsAirPurifierEntity
 
 if TYPE_CHECKING:
@@ -41,7 +41,9 @@ async def async_setup_entry(
     model_config = coordinator.model_config
 
     async_add_entities(
-        PhilipsHumidifier(coordinator, kind)
+        (PhilipsAMF970Humidifier if kind == PhilipsApi.NEW2_HUMIDITY_TARGET_AMF970 else PhilipsHumidifier)(
+            coordinator, kind
+        )
         for kind in HUMIDIFIER_TYPES
         if kind in model_config.humidifiers  # pragma: no cover
     )
@@ -199,3 +201,42 @@ class PhilipsHumidifier(PhilipsAirPurifierEntity, HumidifierEntity):  # pyright:
         await self.coordinator.async_set_control_value(self._humidity_target_key, target)
         self._device_status[self._humidity_target_key] = target
         self._handle_coordinator_update()
+
+
+class PhilipsAMF970Humidifier(PhilipsHumidifier):
+    """Humidify function of the AMF970, which never powers off its other functions."""
+
+    @property
+    def action(self) -> str:  # pyright: ignore[reportIncompatibleVariableOverride]
+        """Return the current action."""
+        if not self.is_on:
+            return HumidifierAction.OFF
+        return super().action
+
+    @property
+    def is_on(self) -> bool | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+        """Return whether the powered device is in this function."""
+        return (
+            self._device_status.get(self._power_key) == self._description[FanAttributes.ON]
+            and self._device_status.get(self._description[FanAttributes.FUNCTION])
+            == self._description[FanAttributes.HUMIDIFYING]
+        )
+
+    async def _async_write(self, values: dict[str, Any]) -> None:
+        await self.coordinator.async_set_control_values(values)
+        self._device_status.update(values)
+        self._handle_coordinator_update()
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Power on and select this function."""
+        await self._async_write(
+            {
+                self._power_key: self._description[FanAttributes.ON],
+                self._description[FanAttributes.FUNCTION]: self._description[FanAttributes.HUMIDIFYING],
+            }
+        )
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Return to circulation; do nothing when another function is active."""
+        if self.is_on:
+            await self._async_write({self._description[FanAttributes.FUNCTION]: self._description[FanAttributes.IDLE]})
