@@ -1781,9 +1781,11 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         # The display backlight used by the HU1509 family is avoided here: that
         # nudge left the display and the lamp off on this model. The two values
         # are a (transient, resting) pair, see coordinator._build_status_nudge.
+        # It rests on "on", which is also what the firmware returns to by itself
+        # when the humidifier is switched off.
         status_nudge=[
-            (PhilipsApi.NEW2_BEEP, 100),
             (PhilipsApi.NEW2_BEEP, 0),
+            (PhilipsApi.NEW2_BEEP, 100),
         ],
     ),
 }

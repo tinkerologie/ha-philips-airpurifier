@@ -1223,20 +1223,20 @@ def test_build_status_nudge_hu5710(hass: HomeAssistant) -> None:
     """HU5710 is push-only: the nudge toggles the beep setting (D03130), not the display."""
     coordinator = _make_coordinator(hass, model="HU5710")
 
-    assert coordinator._build_status_nudge() == [("D03130", 100), ("D03130", 0)]
+    assert coordinator._build_status_nudge() == [("D03130", 0), ("D03130", 100)]
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("beep", [0, 1, 100])
 def test_build_status_nudge_hu5710_restores_beep(hass: HomeAssistant, beep: int) -> None:
-    """The nudge ends on the reported beep value; firmware 0.4.7 reports on as 1, not 100."""
+    """The nudge ends on the reported beep value; firmware 0.4.7 reports 1 when it turned the beep on itself."""
     coordinator = _make_coordinator(hass, model="HU5710")
     coordinator.async_set_updated_data({"D03130": beep})
 
     transient, resting = coordinator._build_status_nudge()
 
     assert resting == ("D03130", beep)
-    assert transient == ("D03130", 0 if beep == 100 else 100)
+    assert transient == ("D03130", 0 if beep else 100)
 
 
 @pytest.mark.unit

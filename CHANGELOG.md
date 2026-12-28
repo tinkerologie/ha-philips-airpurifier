@@ -12,7 +12,8 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 - HU5710 humidifiers with firmware 0.4.7 (`AWS_Philips_AIR_Combo@86`) never answer a status read
   and only push on a real state change, so setup and reconnects could time out and leave the
   device unavailable. The HU5710 now declares a status nudge that toggles the beep setting
-  (`D03130`) to elicit a status push, and ends on the beep value the device last reported (#274).
+  (`D03130`) to elicit a status push, and ends on the beep value the device last reported. On the
+  first start after upgrading that value is not known yet, so a beep that was off ends up on (#274).
 
 ## [2026.12.1] - 2026-12-27
 
