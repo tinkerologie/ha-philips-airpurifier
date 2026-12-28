@@ -1775,6 +1775,16 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         ],
         binary_sensors=[PhilipsApi.NEW2_ERROR_CODE],
         humidifiers=[PhilipsApi.NEW2_HUMIDITY_TARGET2],
+        # HU5710/00 software 0.4.7 (AWS_Philips_AIR_Combo@86) never answers a
+        # status read; it only pushes status to observers on a real state
+        # change. Changing the beep setting (D03130) forces a full status push.
+        # The display backlight used by the HU1509 family is avoided here: that
+        # nudge left the display and the lamp off on this model. The two values
+        # are a (transient, resting) pair, see coordinator._build_status_nudge.
+        status_nudge=[
+            (PhilipsApi.NEW2_BEEP, 100),
+            (PhilipsApi.NEW2_BEEP, 0),
+        ],
     ),
 }
 
