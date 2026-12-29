@@ -76,6 +76,7 @@ SWITCH_MEDIUM = "medium"
 SWITCH_AUTO = "auto"
 OPTIONS = "options"
 DIMMABLE = "dimmable"
+FUNCTION_SCOPED = "function_scoped"
 
 
 class FanModel(StrEnum):
@@ -407,7 +408,7 @@ class PhilipsApi:
         SWITCH_ON: 17222,
         SWITCH_OFF: 0,
     }
-    # The AMF family (AMF765, AMF870) stores the rotation angle itself in
+    # The AMF family (AMF765, AMF870, AMF970) stores the rotation angle itself in
     # D0320F: 0 is off, 30..350 is the oscillation angle in degrees. The "on"
     # value below is only the fallback used when no angle has been observed
     # yet -- the fan entity restores the last reported angle when available.
@@ -1062,6 +1063,7 @@ HUMIDIFIER_TYPES: dict[str, HumidifierDescription] = {
         FanAttributes.HUMIDIFYING: 4,
         FanAttributes.IDLE: 2,
         FanAttributes.SWITCH: False,
+        FUNCTION_SCOPED: True,
         FanAttributes.MAX_HUMIDITY: 70,
         FanAttributes.MIN_HUMIDITY: 40,
         FanAttributes.STEP: 10,
@@ -1119,6 +1121,7 @@ HEATER_TYPES: dict[str, HeaterDescription] = {
         FanAttributes.FUNCTION: PhilipsApi.NEW2_MODE_A,
         FanFunction.HEATING: 3,
         FanAttributes.IDLE: 2,
+        FUNCTION_SCOPED: True,
         FanAttributes.MIN_TEMPERATURE: 1,
         FanAttributes.MAX_TEMPERATURE: 37,
         FanAttributes.STEP: 1,

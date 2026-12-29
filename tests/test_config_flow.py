@@ -190,6 +190,7 @@ async def test_user_flow_status_nudge_fallback(
         ("CX5120/11", "CX5120", "AWS_Philips_AIR@86.1", [("D03105", 0), ("D03105", 100)]),
         ("CX3550/01", "CX3550", "AWS_Philips_AIR_Combo@86", [("D03105", 0), ("D03105", 100)]),
         ("HU5710/00", "HU5710", "AWS_Philips_AIR_Combo@86", [("D03130", 0), ("D03130", 100)]),
+        ("AMF970/10", "AMF970", "AWS_Philips_AIR_Combo@86", [("D03182", 0), ("D03182", 1)]),
     ],
 )
 async def test_push_only_setup_after_status_timeout(
