@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, patch
+from typing import TYPE_CHECKING, Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -12,6 +12,8 @@ from custom_components.philips_airpurifier.const import (
     CONF_MODEL,
     CONF_STATUS,
     DOMAIN,
+    PhilipsApi,
+    PresetMode,
 )
 from custom_components.philips_airpurifier.coordinator import (
     PhilipsAirPurifierCoordinator,
@@ -24,11 +26,20 @@ from homeassistant.components.fan import (
     FanService,
     FanServiceArgument,
 )
-from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, SERVICE_TURN_ON, STATE_ON
+from homeassistant.components.select import DOMAIN as SELECT_DOMAIN
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    ATTR_OPTION,
+    CONF_HOST,
+    CONF_NAME,
+    SERVICE_TURN_OFF,
+    SERVICE_TURN_ON,
+    STATE_ON,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .const import TEST_DEVICE_ID, TEST_MODEL
+from .const import TEST_DEVICE_ID, TEST_HOST, TEST_MODEL, TEST_NAME
 
 from tests.harness import MockConfigEntry
 
@@ -560,3 +571,139 @@ async def test_fan_oscillate_falls_back_to_default_angle() -> None:
 
     await entity.async_oscillate(True)
     coordinator.async_set_control_value.assert_awaited_with("D0320F", 90)
+
+
+async def _setup_fan_entry_for_model(
+    hass: HomeAssistant,
+    model: str,
+    status: dict[str, Any],
+) -> tuple[MockConfigEntry, AsyncMock, str, str]:
+    """Set up an integration entry for a model and return entry, control mock, fan ID, and fan_mode select ID."""
+    client = MagicMock()
+    client.get_status = AsyncMock(return_value=(dict(status), 60))
+    client.set_control_values = AsyncMock(return_value=True)
+    client.shutdown = AsyncMock()
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HOST: TEST_HOST,
+            CONF_MODEL: model,
+            CONF_NAME: TEST_NAME,
+            CONF_DEVICE_ID: TEST_DEVICE_ID,
+            CONF_STATUS: dict(status),
+        },
+        unique_id=f"{model}-{TEST_DEVICE_ID}",
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch("custom_components.philips_airpurifier.CoAPClient.create", AsyncMock(return_value=client)),
+        patch(
+            "custom_components.philips_airpurifier.coordinator.PhilipsAirPurifierCoordinator._start_observing",
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    entity_registry = er.async_get(hass)
+    entries = er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+    fan_entity_id = next(e.entity_id for e in entries if e.domain == FAN_DOMAIN)
+    fan_mode_entity_id = next(
+        e.entity_id for e in entries if e.domain == SELECT_DOMAIN and e.translation_key == "fan_mode"
+    )
+    return entry, client.set_control_values, fan_entity_id, fan_mode_entity_id
+
+
+async def test_ac3059_exposes_and_sets_allergy_sleep_preset(hass: HomeAssistant) -> None:
+    """AC3059 exposes allergy_sleep in fan and fan_mode select and preserves existing presets and speeds."""
+    _, set_control_values, fan_entity_id, fan_mode_entity_id = await _setup_fan_entry_for_model(
+        hass,
+        "AC3059",
+        {PhilipsApi.POWER: "1", PhilipsApi.MODE: "AG", PhilipsApi.SPEED: "s"},
+    )
+
+    expected_presets = [
+        PresetMode.AUTO,
+        PresetMode.SLEEP,
+        PresetMode.SLEEP_ALLERGY,
+        PresetMode.SPEED_1,
+        PresetMode.SPEED_2,
+        PresetMode.TURBO,
+    ]
+    fan_state = hass.states.get(fan_entity_id)
+    assert fan_state is not None
+    assert fan_state.attributes.get("preset_modes") == expected_presets
+    assert fan_state.attributes.get("percentage_step") == 25
+
+    select_state = hass.states.get(fan_mode_entity_id)
+    assert select_state is not None
+    assert select_state.attributes.get("options") == expected_presets
+
+    await hass.services.async_call(
+        FAN_DOMAIN,
+        FanService.SET_PRESET_MODE,
+        {ATTR_ENTITY_ID: fan_entity_id, FanServiceArgument.PRESET_MODE: PresetMode.SLEEP_ALLERGY},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+    set_control_values.assert_awaited_with(
+        data={PhilipsApi.POWER: "1", PhilipsApi.MODE: "AS", PhilipsApi.SPEED: "as"},
+    )
+    fan_state = hass.states.get(fan_entity_id)
+    assert fan_state is not None
+    assert fan_state.attributes.get("preset_mode") == PresetMode.SLEEP_ALLERGY
+
+
+async def test_ac3059_fan_mode_select_allergy_sleep_and_push_updates(hass: HomeAssistant) -> None:
+    """Selecting allergy_sleep via fan_mode select writes mode AS/as and coordinator pushes update both entities."""
+    entry, set_control_values, fan_entity_id, fan_mode_entity_id = await _setup_fan_entry_for_model(
+        hass,
+        "AC3059",
+        {PhilipsApi.POWER: "1", PhilipsApi.MODE: "AG", PhilipsApi.SPEED: "s"},
+    )
+
+    await hass.services.async_call(
+        SELECT_DOMAIN,
+        "select_option",
+        {ATTR_ENTITY_ID: fan_mode_entity_id, ATTR_OPTION: PresetMode.SLEEP_ALLERGY},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+    set_control_values.assert_awaited_with(
+        data={PhilipsApi.POWER: "1", PhilipsApi.MODE: "AS", PhilipsApi.SPEED: "as"},
+    )
+
+    entry.runtime_data.async_set_updated_data(
+        {PhilipsApi.POWER: "1", PhilipsApi.MODE: "S", PhilipsApi.SPEED: "s"},
+    )
+    await hass.async_block_till_done()
+    entry.runtime_data.async_set_updated_data(
+        {PhilipsApi.POWER: "1", PhilipsApi.MODE: "AS", PhilipsApi.SPEED: "as"},
+    )
+    await hass.async_block_till_done()
+
+    fan_state = hass.states.get(fan_entity_id)
+    assert fan_state is not None
+    assert fan_state.attributes.get("preset_mode") == PresetMode.SLEEP_ALLERGY
+    select_state = hass.states.get(fan_mode_entity_id)
+    assert select_state is not None
+    assert select_state.state == PresetMode.SLEEP_ALLERGY
+
+
+async def test_ac3055_omits_allergy_sleep_preset(hass: HomeAssistant) -> None:
+    """AC3055 remains unchanged and does not expose allergy_sleep."""
+    _, _, fan_entity_id, fan_mode_entity_id = await _setup_fan_entry_for_model(
+        hass,
+        "AC3055",
+        {PhilipsApi.POWER: "1", PhilipsApi.MODE: "AG", PhilipsApi.SPEED: "s"},
+    )
+
+    fan_state = hass.states.get(fan_entity_id)
+    assert fan_state is not None
+    assert PresetMode.SLEEP_ALLERGY not in fan_state.attributes.get("preset_modes", [])
+
+    select_state = hass.states.get(fan_mode_entity_id)
+    assert select_state is not None
+    assert PresetMode.SLEEP_ALLERGY not in select_state.attributes.get("options", [])
