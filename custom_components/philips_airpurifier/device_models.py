@@ -1446,6 +1446,44 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         ],
     ),
     # =========================================================================
+    # AMF970 (4-in-1: purifier, fan, heater, humidifier; push-only firmware)
+    # =========================================================================
+    FanModel.AMF970: DeviceModelConfig(
+        api_generation=ApiGeneration.GEN3,
+        preset_modes=_AMFXXX_PRESET_MODES,
+        speeds=_AMFXXX_SPEEDS,
+        lights=[PhilipsApi.NEW2_DISPLAY_BACKLIGHT3],
+        switches=[
+            PhilipsApi.NEW2_BEEP,
+            PhilipsApi.NEW2_STANDBY_SENSORS,
+            PhilipsApi.NEW2_AUTO_PLUS_AI,
+        ],
+        selects=[
+            PhilipsApi.NEW2_GAS_PREFERRED_INDEX,
+            PhilipsApi.NEW2_FUNCTION_AMF970,
+        ],
+        humidifiers=[PhilipsApi.NEW2_HUMIDITY_TARGET_AMF970],
+        heaters=[PhilipsApi.NEW2_TARGET_TEMP_AMF970],
+        numbers=[
+            PhilipsApi.NEW2_OSCILLATION,
+            PhilipsApi.NEW2_TARGET_TEMP,
+        ],
+        oscillation={
+            PhilipsApi.NEW2_OSCILLATION: PhilipsApi.OSCILLATION_MAP5,
+        },
+        oscillation_is_angle=True,
+        # AMF970/10 software 1.2.7 (AWS_Philips_AIR_Combo@86) never answers a
+        # status read; it only pushes status to observers on a real state
+        # change. Toggling the beep setting (D03130, 0 = off, 100 = on) forces
+        # a full status push without blinking the display or mutating schedule
+        # registers (D03182). The two values are a (transient, resting) pair;
+        # after first contact the coordinator restores the last reported value.
+        status_nudge=[
+            (PhilipsApi.NEW2_BEEP, 0),
+            (PhilipsApi.NEW2_BEEP, 100),
+        ],
+    ),
+    # =========================================================================
     # CX3120
     # =========================================================================
     FanModel.CX3120: DeviceModelConfig(

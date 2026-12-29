@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.climate import SWING_OFF, SWING_ON, ClimateEntity, ClimateEntityFeature, HVACMode
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 
-from .const import HEATER_TYPES, SWITCH_OFF, SWITCH_ON, FanAttributes, PresetMode
+from .const import FUNCTION_SCOPED, HEATER_TYPES, SWITCH_OFF, SWITCH_ON, FanAttributes, FanFunction, PresetMode
 from .entity import PhilipsAirPurifierEntity
 
 if TYPE_CHECKING:
@@ -70,6 +70,10 @@ class PhilipsHeater(PhilipsAirPurifierEntity, ClimateEntity):  # pyright: ignore
         self._attr_preset_modes = list(self._preset_modes_map.keys())
 
         self._power_key = self._description[FanAttributes.POWER]
+        self._function_scoped: bool = bool(self._description.get(FUNCTION_SCOPED, False))
+        self._function_key: str | None = self._description.get(FanAttributes.FUNCTION)
+        self._heating_value = self._description.get(FanFunction.HEATING)
+        self._idle_value = self._description.get(FanAttributes.IDLE)
         self._temperature_target_key = kind.partition("#")[0]
 
         self._attr_min_temp = self._description[FanAttributes.MIN_TEMPERATURE]
@@ -77,11 +81,13 @@ class PhilipsHeater(PhilipsAirPurifierEntity, ClimateEntity):  # pyright: ignore
         self._current_temperature_key = self._description[FanAttributes.TEMPERATURE]
 
         self._attr_supported_features = (
-            ClimateEntityFeature.TARGET_TEMPERATURE
-            | ClimateEntityFeature.PRESET_MODE
-            | ClimateEntityFeature.TURN_ON
-            | ClimateEntityFeature.TURN_OFF
+            ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
         )
+        if self._function_scoped:
+            self._attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
+            self._attr_preset_modes = None
+        else:
+            self._attr_supported_features |= ClimateEntityFeature.PRESET_MODE
 
         if model_config.oscillation:
             self._oscillation_key = next(iter(model_config.oscillation))
@@ -110,6 +116,8 @@ class PhilipsHeater(PhilipsAirPurifierEntity, ClimateEntity):  # pyright: ignore
         """Return the current HVAC mode."""
         if not self.is_on:
             return HVACMode.OFF
+        if self._function_scoped:
+            return HVACMode.HEAT
         if self.preset_mode == PresetMode.AUTO:  # pragma: no cover
             return HVACMode.AUTO
         if self.preset_mode == PresetMode.VENTILATION:  # pragma: no cover
@@ -120,6 +128,9 @@ class PhilipsHeater(PhilipsAirPurifierEntity, ClimateEntity):  # pyright: ignore
         """Set the HVAC mode of the heater."""
         if hvac_mode == HVACMode.OFF:
             await self.async_turn_off()
+        elif self._function_scoped:
+            if hvac_mode == HVACMode.HEAT:
+                await self.async_turn_on()
         elif hvac_mode == HVACMode.AUTO:
             await self.async_set_preset_mode(PresetMode.AUTO)
         elif hvac_mode == HVACMode.FAN_ONLY:  # pragma: no cover
@@ -175,18 +186,32 @@ class PhilipsHeater(PhilipsAirPurifierEntity, ClimateEntity):  # pyright: ignore
     @property
     def is_on(self) -> bool | None:
         """Return the device state."""
+        if self._function_scoped and self._function_key is not None:
+            return (
+                self._device_status.get(self._power_key) == self._description[FanAttributes.ON]
+                and self._device_status.get(self._function_key) == self._heating_value
+            )
         return self._device_status.get(self._power_key) != self._description[FanAttributes.OFF]
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the device."""
-        await self.coordinator.async_set_control_values({self._power_key: self._description[FanAttributes.ON]})
-        self._device_status[self._power_key] = self._description[FanAttributes.ON]
+        values: dict[str, Any] = {self._power_key: self._description[FanAttributes.ON]}
+        if self._function_scoped and self._function_key is not None:
+            values[self._function_key] = self._heating_value
+        await self.coordinator.async_set_control_values(values)
+        self._device_status.update(values)
         self._handle_coordinator_update()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off the device."""
-        await self.coordinator.async_set_control_values({self._power_key: self._description[FanAttributes.OFF]})
-        self._device_status[self._power_key] = self._description[FanAttributes.OFF]
+        if self._function_scoped and self._function_key is not None:
+            if not self.is_on:
+                return
+            values: dict[str, Any] = {self._function_key: self._idle_value}
+        else:
+            values = {self._power_key: self._description[FanAttributes.OFF]}
+        await self.coordinator.async_set_control_values(values)
+        self._device_status.update(values)
         self._handle_coordinator_update()
 
     async def async_set_temperature(self, **kwargs: Any) -> None:

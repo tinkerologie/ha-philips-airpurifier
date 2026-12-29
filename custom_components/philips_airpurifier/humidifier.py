@@ -16,7 +16,7 @@ from homeassistant.components.humidifier import (
     HumidifierEntityFeature,
 )
 
-from .const import HUMIDIFIER_TYPES, FanAttributes, FanFunction
+from .const import FUNCTION_SCOPED, HUMIDIFIER_TYPES, FanAttributes, FanFunction
 from .entity import PhilipsAirPurifierEntity
 
 if TYPE_CHECKING:
@@ -70,6 +70,7 @@ class PhilipsHumidifier(PhilipsAirPurifierEntity, HumidifierEntity):  # pyright:
 
         self._power_key = self._description[FanAttributes.POWER]
         self._function_key = self._description[FanAttributes.FUNCTION]
+        self._function_scoped: bool = bool(self._description.get(FUNCTION_SCOPED, False))
         self._humidity_target_key = kind.partition("#")[0]
         self._switch = self._description[FanAttributes.SWITCH]
 
@@ -94,6 +95,9 @@ class PhilipsHumidifier(PhilipsAirPurifierEntity, HumidifierEntity):  # pyright:
     @property
     def action(self) -> str:  # pyright: ignore[reportIncompatibleVariableOverride]
         """Return the current action."""
+        if self._function_scoped and not self.is_on:
+            return HumidifierAction.OFF
+
         function_status = self._device_status.get(self._function_key)
 
         if function_status == self._description[FanAttributes.HUMIDIFYING]:
@@ -166,19 +170,33 @@ class PhilipsHumidifier(PhilipsAirPurifierEntity, HumidifierEntity):  # pyright:
 
     @property
     def is_on(self) -> bool | None:  # pyright: ignore[reportIncompatibleVariableOverride]
-        """Return the device state independent of the humidifier function."""
+        """Return the device state, or whether this function is active when function-scoped."""
+        if self._function_scoped:
+            return (
+                self._device_status.get(self._power_key) == self._description[FanAttributes.ON]
+                and self._device_status.get(self._function_key) == self._description[FanAttributes.HUMIDIFYING]
+            )
         return self._device_status.get(self._power_key) != self._description[FanAttributes.OFF]
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Turn on the device."""
-        await self.coordinator.async_set_control_values({self._power_key: self._description[FanAttributes.ON]})
-        self._device_status[self._power_key] = self._description[FanAttributes.ON]
+        """Turn on the device, selecting the humidifying function when function-scoped."""
+        values: dict[str, Any] = {self._power_key: self._description[FanAttributes.ON]}
+        if self._function_scoped:
+            values[self._function_key] = self._description[FanAttributes.HUMIDIFYING]
+        await self.coordinator.async_set_control_values(values)
+        self._device_status.update(values)
         self._handle_coordinator_update()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Turn off the device."""
-        await self.coordinator.async_set_control_values({self._power_key: self._description[FanAttributes.OFF]})
-        self._device_status[self._power_key] = self._description[FanAttributes.OFF]
+        """Turn off the device, or return to the idle function without cutting power when function-scoped."""
+        if self._function_scoped:
+            if not self.is_on:
+                return
+            values: dict[str, Any] = {self._function_key: self._description[FanAttributes.IDLE]}
+        else:
+            values = {self._power_key: self._description[FanAttributes.OFF]}
+        await self.coordinator.async_set_control_values(values)
+        self._device_status.update(values)
         self._handle_coordinator_update()
 
     async def async_set_humidity(self, humidity: int) -> None:
