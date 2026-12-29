@@ -9,6 +9,8 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Added
 
+- Added the `allergy_sleep` preset mode (`mode: "AS"`, `om: "as"`) for `AC3059` air purifiers via
+  a dedicated model configuration, leaving `AC3055` unchanged (#270).
 - Added the beep switch (`D03130`) for `CX3120` heaters, matching sibling Gen3 CX models (#266).
 
 ### Fixed

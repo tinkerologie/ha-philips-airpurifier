@@ -579,10 +579,20 @@ _CONFIG_AC3039 = DeviceModelConfig(
     missed_package_count=10,
 )
 
-# AC305x config (shared by AC3055, AC3059)
+# AC3055 config (AC3059 uses _CONFIG_AC3059 with Allergy Sleep support)
 _CONFIG_AC305X = DeviceModelConfig(
     api_generation=ApiGeneration.GEN1,
     preset_modes=_AC305X_PRESET_MODES,
+    speeds=_AC305X_SPEEDS,
+    lights=[PhilipsApi.DISPLAY_BACKLIGHT, PhilipsApi.LIGHT_BRIGHTNESS],
+    selects=[PhilipsApi.GAS_PREFERRED_INDEX],
+)
+
+# AC3059 config (adds Allergy Sleep mode "AS"/"as", matching AC303x;
+# AC3055 remains on _CONFIG_AC305X because mode "AS" is unverified on AC3055).
+_CONFIG_AC3059 = DeviceModelConfig(
+    api_generation=ApiGeneration.GEN1,
+    preset_modes=_AC303X_PRESET_MODES,
     speeds=_AC305X_SPEEDS,
     lights=[PhilipsApi.DISPLAY_BACKLIGHT, PhilipsApi.LIGHT_BRIGHTNESS],
     selects=[PhilipsApi.GAS_PREFERRED_INDEX],
@@ -1029,7 +1039,7 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
     # AC305x family
     # =========================================================================
     FanModel.AC3055: _CONFIG_AC305X,
-    FanModel.AC3059: _CONFIG_AC305X,
+    FanModel.AC3059: _CONFIG_AC3059,
     # =========================================================================
     # AC32xx family
     # =========================================================================
