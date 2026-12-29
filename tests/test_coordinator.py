@@ -716,7 +716,9 @@ async def test_async_observe_status_success_updates_data(hass: HomeAssistant) ->
     assert coordinator.data == {"pwr": "1"}
 
 
-@pytest.mark.parametrize(("model", "renew_interval"), [("CX5120", 1800), ("CX3550", 1800), (None, None)])
+@pytest.mark.parametrize(
+    ("model", "renew_interval"), [("CX5120", 1800), ("CX3550", 1800), ("HU5710", 1800), (None, None)]
+)
 async def test_async_observe_status_renew_interval(
     hass: HomeAssistant, model: str | None, renew_interval: int | None
 ) -> None:
@@ -1214,6 +1216,27 @@ def test_build_status_nudge_hu1509_restores_last_known_value(hass: HomeAssistant
     coordinator.async_set_updated_data({"D03105": 0})
 
     assert coordinator._build_status_nudge() == [("D03105", 115), ("D03105", 0)]
+
+
+@pytest.mark.unit
+def test_build_status_nudge_hu5710(hass: HomeAssistant) -> None:
+    """HU5710 is push-only: the nudge toggles the beep setting (D03130), not the display."""
+    coordinator = _make_coordinator(hass, model="HU5710")
+
+    assert coordinator._build_status_nudge() == [("D03130", 0), ("D03130", 100)]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("beep", [0, 1, 100])
+def test_build_status_nudge_hu5710_restores_beep(hass: HomeAssistant, beep: int) -> None:
+    """The nudge ends on the reported beep value; firmware 0.4.7 reports 1 when it turned the beep on itself."""
+    coordinator = _make_coordinator(hass, model="HU5710")
+    coordinator.async_set_updated_data({"D03130": beep})
+
+    transient, resting = coordinator._build_status_nudge()
+
+    assert resting == ("D03130", beep)
+    assert transient == ("D03130", 0 if beep else 100)
 
 
 @pytest.mark.unit

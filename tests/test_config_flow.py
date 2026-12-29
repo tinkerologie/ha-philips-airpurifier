@@ -185,20 +185,22 @@ async def test_user_flow_status_nudge_fallback(
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    ("model_id", "model", "wifi_version"),
+    ("model_id", "model", "wifi_version", "nudge"),
     [
-        ("CX5120/11", "CX5120", "AWS_Philips_AIR@86.1"),
-        ("CX3550/01", "CX3550", "AWS_Philips_AIR_Combo@86"),
+        ("CX5120/11", "CX5120", "AWS_Philips_AIR@86.1", [("D03105", 0), ("D03105", 100)]),
+        ("CX3550/01", "CX3550", "AWS_Philips_AIR_Combo@86", [("D03105", 0), ("D03105", 100)]),
+        ("HU5710/00", "HU5710", "AWS_Philips_AIR_Combo@86", [("D03130", 0), ("D03130", 100)]),
     ],
 )
-async def test_cx_push_only_setup_after_status_timeout(
+async def test_push_only_setup_after_status_timeout(
     hass: HomeAssistant,
     mock_coap_client_config_flow: AsyncMock,
     model_id: str,
     model: str,
     wifi_version: str,
+    nudge: list[tuple[str, int]],
 ) -> None:
-    """Set up a push-only CX model using a push from its existing backlight control."""
+    """Set up a push-only model using a push from one of its existing controls."""
     status = {
         PhilipsApi.NEW2_MODEL_ID: model_id,
         PhilipsApi.NEW2_NAME: "Philips device",
@@ -206,18 +208,18 @@ async def test_cx_push_only_setup_after_status_timeout(
         PhilipsApi.WIFI_VERSION: wifi_version,
         PhilipsApi.NEW2_POWER: 1,
     }
-    backlight_changed = asyncio.Event()
+    setting_changed = asyncio.Event()
     actions: list[str] = []
 
     async def observe() -> AsyncIterator[dict[str, str | int]]:
         actions.append("observe")
-        await backlight_changed.wait()
+        await setting_changed.wait()
         yield status
 
     async def set_control_value(key: str, value: int) -> bool:
         actions.append("write")
-        if (key, value) == ("D03105", 0):
-            backlight_changed.set()
+        if (key, value) == nudge[0]:
+            setting_changed.set()
         return True
 
     client = mock_coap_client_config_flow
@@ -241,7 +243,7 @@ async def test_cx_push_only_setup_after_status_timeout(
     assert result["data"][CONF_MODEL] == model
     client.get_device_info.assert_awaited_once()
     assert actions == ["observe", "write", "write"]
-    assert client.set_control_value.await_args_list == [call("D03105", 0), call("D03105", 100)]
+    assert client.set_control_value.await_args_list == [call(key, value) for key, value in nudge]
 
 
 async def test_user_flow_status_nudge_fallback_hu1509(
