@@ -7,6 +7,8 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-29
+
 ### Added
 
 - Added support for the `AMF970` 4-in-1 purifier, fan, heater, and humidifier. The function select
