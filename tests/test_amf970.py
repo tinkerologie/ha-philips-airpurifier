@@ -71,7 +71,6 @@ AMF970_BASE_STATUS: dict[str, Any] = {
     PhilipsApi.NEW2_BEEP: 100,
     PhilipsApi.NEW2_STANDBY_SENSORS: 1,
     PhilipsApi.NEW2_AUTO_PLUS_AI: 1,
-    PhilipsApi.NEW2_STATUS_REQUEST: 1,
 }
 
 
@@ -274,12 +273,12 @@ async def test_amf970_turn_off_leaves_other_functions_alone(
         client.set_control_values.assert_not_awaited()
 
 
-@pytest.mark.parametrize("reported", [0, 1])
-async def test_amf970_status_nudge_restores_d03182(hass: HomeAssistant, reported: int) -> None:
-    """AMF970 status nudge toggles D03182 and ends on its last reported value."""
-    entry, _, _ = await _setup_amf970(hass, D03182=reported)
+@pytest.mark.parametrize("reported", [0, 100])
+async def test_amf970_status_nudge_restores_beep(hass: HomeAssistant, reported: int) -> None:
+    """AMF970 status nudge toggles the beep setting (D03130) and ends on its last reported value."""
+    entry, _, _ = await _setup_amf970(hass, D03130=reported)
     coordinator = entry.runtime_data
 
     transient, resting = coordinator._build_status_nudge()
-    assert resting == ("D03182", reported)
-    assert transient == ("D03182", 0 if reported else 1)
+    assert resting == ("D03130", reported)
+    assert transient == ("D03130", 0 if reported else 100)

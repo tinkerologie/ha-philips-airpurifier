@@ -12,8 +12,8 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 - Added support for the `AMF970` 4-in-1 purifier, fan, heater, and humidifier. The function select
   gains the humidify option, and separate heater and humidifier entities start their own function and
   return to circulation when turned off, without cutting power to the purifier. The push-only
-  `AWS_Philips_AIR_Combo@86` firmware is asked for its status through `D03182`, which has no visible
-  effect, so the display does not blink (#73, #79, #273).
+  `AWS_Philips_AIR_Combo@86` firmware declares a status nudge on the beep setting (`D03130`) that
+  restores the last reported value on reconnects (#73, #79, #273).
 - Added the `allergy_sleep` preset mode (`mode: "AS"`, `om: "as"`) for `AC3059` air purifiers via
   a dedicated model configuration, leaving `AC3055` unchanged (#270).
 - Added the beep switch (`D03130`) for `CX3120` heaters, matching sibling Gen3 CX models (#266).

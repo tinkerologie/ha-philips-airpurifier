@@ -473,7 +473,6 @@ class PhilipsApi:
     NEW2_REMAINING_TIME = "D03211"
     NEW2_TARGET_TEMP = "D0310E"
     NEW2_TARGET_TEMP_AMF970 = "D0310E#1"
-    NEW2_STATUS_REQUEST = "D03182"  # no visible effect; a change makes the device push its status
     NEW2_STANDBY_SENSORS = "D03134"
     NEW2_STANDBY_TEMP_DISPLAY = "D03133"  # CX7550: show temperature in standby
     NEW2_AUTO_PLUS_AI = "D03180"

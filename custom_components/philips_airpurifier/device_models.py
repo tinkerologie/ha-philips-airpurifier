@@ -1472,9 +1472,15 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
             PhilipsApi.NEW2_OSCILLATION: PhilipsApi.OSCILLATION_MAP5,
         },
         oscillation_is_angle=True,
+        # AMF970/10 software 1.2.7 (AWS_Philips_AIR_Combo@86) never answers a
+        # status read; it only pushes status to observers on a real state
+        # change. Toggling the beep setting (D03130, 0 = off, 100 = on) forces
+        # a full status push without blinking the display or mutating schedule
+        # registers (D03182). The two values are a (transient, resting) pair;
+        # after first contact the coordinator restores the last reported value.
         status_nudge=[
-            (PhilipsApi.NEW2_STATUS_REQUEST, 0),
-            (PhilipsApi.NEW2_STATUS_REQUEST, 1),
+            (PhilipsApi.NEW2_BEEP, 0),
+            (PhilipsApi.NEW2_BEEP, 100),
         ],
     ),
     # =========================================================================
