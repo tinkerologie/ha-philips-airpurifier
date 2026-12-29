@@ -155,7 +155,17 @@ jobs:
           fi
           # Resolve the plugin dependencies alongside the exact release or commit
           # already installed, so the plugin cannot silently change Core.
-          uv --no-config pip install "$REQUIREMENT" "$plugin"
+          constraints=()
+          constraint_file=""
+          if [[ -z "$CORE_REVISION" && "$HA_VERSION" == 2026.12.* ]]; then
+            # pytest-homeassistant 2026.12.x patches habluetooth.util.recover_adapter,
+            # which habluetooth 10.0.0 removed. Keep dev and 2027.1+ unconstrained.
+            constraint_file=$(mktemp)
+            trap 'rm -f "$constraint_file"' EXIT
+            printf 'habluetooth<10\n' > "$constraint_file"
+            constraints=(--constraints "$constraint_file")
+          fi
+          uv --no-config pip install "${constraints[@]}" "$REQUIREMENT" "$plugin"
           uv pip check
           echo "state=installed" >> "$GITHUB_OUTPUT"
 

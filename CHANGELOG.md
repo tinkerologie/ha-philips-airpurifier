@@ -15,6 +15,9 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Fixed
 
+- Constrained `habluetooth<10` in the `HA Next` workflow only when installing
+  `pytest-homeassistant` for `2026.12.*` releases (keeping `dev` and `2027.1+` unconstrained),
+  preventing `habluetooth.util.recover_adapter` setup errors on the `release` channel (#271).
 - HU5710 humidifiers with firmware 0.4.7 (`AWS_Philips_AIR_Combo@86`) never answer a status read
   and only push on a real state change, so setup and reconnects could time out and leave the
   device unavailable. The HU5710 now declares a status nudge that toggles the beep setting
