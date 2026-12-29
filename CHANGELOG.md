@@ -7,6 +7,10 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+### Added
+
+- Added the beep switch (`D03130`) for `CX3120` heaters, matching sibling Gen3 CX models (#266).
+
 ### Fixed
 
 - HU5710 humidifiers with firmware 0.4.7 (`AWS_Philips_AIR_Combo@86`) never answer a status read

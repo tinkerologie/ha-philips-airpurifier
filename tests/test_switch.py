@@ -414,3 +414,58 @@ async def test_gen3_auto_plus_switch_respects_status_key(
     entry, _ = await _setup_entry_for_model(hass, model, status)
 
     assert ("auto_plus" in _switch_entries(hass, entry.entry_id)) is has_key
+
+
+async def test_cx3120_beep_switch_registered(hass: HomeAssistant) -> None:
+    """CX3120 registers the beep switch unconditionally alongside child lock."""
+    entry, _ = await _setup_entry_for_model(
+        hass,
+        "CX3120",
+        {PhilipsApi.NEW2_POWER: 1, PhilipsApi.NEW2_CHILD_LOCK: 0},
+    )
+
+    switches = _switch_entries(hass, entry.entry_id)
+    assert set(switches) == {"child_lock", "beep"}
+    beep = switches["beep"]
+    assert beep.unique_id == f"CX3120-{TEST_DEVICE_ID}-d03130"
+    assert beep.entity_category == "config"
+    _assert_state(hass, beep.entity_id, STATE_OFF)
+
+
+async def test_cx3120_beep_switch_toggle_writes_d03130(hass: HomeAssistant) -> None:
+    """Turning CX3120 beep off and on writes D03130 = 0 and 100."""
+    entry, set_control_values = await _setup_entry_for_model(
+        hass,
+        "CX3120",
+        {PhilipsApi.NEW2_POWER: 1, PhilipsApi.NEW2_CHILD_LOCK: 0, PhilipsApi.NEW2_BEEP: 100},
+    )
+    entity_id = _switch_entries(hass, entry.entry_id)["beep"].entity_id
+
+    await hass.services.async_call(SWITCH_DOMAIN, "turn_off", {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    await hass.async_block_till_done()
+    set_control_values.assert_awaited_with(data={PhilipsApi.NEW2_BEEP: 0})
+    _assert_state(hass, entity_id, STATE_OFF)
+
+    await hass.services.async_call(SWITCH_DOMAIN, "turn_on", {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    await hass.async_block_till_done()
+    set_control_values.assert_awaited_with(data={PhilipsApi.NEW2_BEEP: 100})
+    _assert_state(hass, entity_id, STATE_ON)
+
+
+async def test_cx3120_beep_switch_tracks_status_pushes(hass: HomeAssistant) -> None:
+    """Coordinator pushes for D03130 (0 and 100) update CX3120 beep switch state."""
+    base_status = {PhilipsApi.NEW2_POWER: 1, PhilipsApi.NEW2_CHILD_LOCK: 0}
+    entry, _ = await _setup_entry_for_model(
+        hass,
+        "CX3120",
+        {**base_status, PhilipsApi.NEW2_BEEP: 100},
+    )
+    entity_id = _switch_entries(hass, entry.entry_id)["beep"].entity_id
+
+    entry.runtime_data.async_set_updated_data({**base_status, PhilipsApi.NEW2_BEEP: 0})
+    await hass.async_block_till_done()
+    _assert_state(hass, entity_id, STATE_OFF)
+
+    entry.runtime_data.async_set_updated_data({**base_status, PhilipsApi.NEW2_BEEP: 100})
+    await hass.async_block_till_done()
+    _assert_state(hass, entity_id, STATE_ON)
