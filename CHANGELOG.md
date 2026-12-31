@@ -7,6 +7,12 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+### Changed
+
+- Credited [kongo09/philips-airpurifier-coap](https://github.com/kongo09/philips-airpurifier-coap),
+  maintained by `kongo09` and its contributors, in `README.md` as the origin repository for this
+  integration (#279).
+
 ### Security
 
 - Development tooling only (not shipped in the bundled dashboard cards): updated locked

@@ -303,7 +303,9 @@ Read the [contribution guide](./CONTRIBUTING.md) for issue triage, local setup, 
 
 ## Credits and license
 
-The integration builds on [rgerganov’s protocol research](https://xakcop.com/post/ctrl-air-purifier/), [betaboon’s original CoAP integration](https://github.com/betaboon/philips-airpurifier-coap), and work by [Denaun](https://github.com/Denaun), [mhetzi](https://github.com/mhetzi), [Kraineff](https://github.com/Kraineff), [shexbeer](https://github.com/shexbeer), [Thomas Lovén](https://github.com/thomasloven), and the [project contributors](https://github.com/tinkerologie/ha-philips-airpurifier/graphs/contributors).
+This project started from [kongo09/philips-airpurifier-coap](https://github.com/kongo09/philips-airpurifier-coap), maintained by [kongo09](https://github.com/kongo09) and [its contributors](https://github.com/kongo09/philips-airpurifier-coap/graphs/contributors), whose community testing and device data underpin much of the model support.
+
+It also builds on [rgerganov’s protocol research](https://xakcop.com/post/ctrl-air-purifier/), [betaboon’s original CoAP integration](https://github.com/betaboon/philips-airpurifier-coap), and work by [Denaun](https://github.com/Denaun), [mhetzi](https://github.com/mhetzi), [Kraineff](https://github.com/Kraineff), [shexbeer](https://github.com/shexbeer), [Thomas Lovén](https://github.com/thomasloven), and the [ha-philips-airpurifier contributors](https://github.com/tinkerologie/ha-philips-airpurifier/graphs/contributors).
 
 The project uses the [Apache 2.0 license](./LICENSE). The bundled icon handling code uses the [MIT license](./custom_components/philips_airpurifier/LICENSE.txt). You can also [support the project on GitHub Sponsors](https://github.com/sponsors/ruaan-deysel).
 
