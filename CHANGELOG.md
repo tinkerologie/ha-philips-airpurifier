@@ -7,6 +7,14 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ## [Unreleased]
 
+### Security
+
+- Development tooling only (not shipped in the bundled dashboard cards): updated locked
+  `frontend/package-lock.json` transitive dev dependencies `ws` (`7.5.15` → `7.5.16` and
+  `puppeteer-core/node_modules/ws` `8.23.2` → `8.23.4`, addressing `GHSA-8862-65x6-997w` and
+  `GHSA-25qv-j4h4-x525`) and `ua-parser-js` (`1.0.41` → `1.0.42`, addressing
+  `GHSA-xmcr-vgrj-vxj8`) so `npm audit --audit-level=moderate` passes (#281).
+
 ## [2026.12.2] - 2026-12-29
 
 ### Added
