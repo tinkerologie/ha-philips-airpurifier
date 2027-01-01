@@ -13,6 +13,13 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
   maintained by `kongo09` and its contributors, in `README.md` as the origin repository for this
   integration (#279).
 
+### Fixed
+
+- The `AMF870` display backlight entity had no effect unless the room was bright. The device keeps
+  a separate brightness for a bright, dim and dark room, and the entity now reads and writes the
+  one for the current room light (`D03106`) instead of always using `D0312D`. Its brightness can
+  therefore change with the room light. The status nudge still uses `D0312D` (#283).
+
 ### Security
 
 - Development tooling only (not shipped in the bundled dashboard cards): updated locked

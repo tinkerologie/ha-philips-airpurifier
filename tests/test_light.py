@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+import pytest
+
 from custom_components.philips_airpurifier.coordinator import (
     PhilipsAirPurifierCoordinator,
 )
@@ -248,14 +250,16 @@ async def test_light_brightness_color_mode(
     assert state.attributes.get("supported_color_modes") == ["brightness"]
 
 
-def _make_light_entity(kind: str, value: int) -> tuple[PhilipsLight, PhilipsAirPurifierCoordinator]:
+def _make_light_entity(
+    kind: str, value: int, model: str = "AC3858/51"
+) -> tuple[PhilipsLight, PhilipsAirPurifierCoordinator]:
     """Create a light entity with mocked coordinator for direct branch testing."""
     coordinator = PhilipsAirPurifierCoordinator(
         AsyncMock(),
         AsyncMock(),
         "192.168.1.130",
         DeviceInformation(
-            model="AC3858/51",
+            model=model,
             name="Light Branch",
             device_id="light-branch-id",
             host="192.168.1.130",
@@ -301,3 +305,43 @@ async def test_light_turn_on_effect_medium_and_default() -> None:
     coordinator.async_set_control_value.reset_mock()
     await entity.async_turn_on()
     coordinator.async_set_control_value.assert_awaited_with("D03105", 123)
+
+
+@pytest.mark.parametrize(
+    ("selector", "key"),
+    [
+        ({"D03106": 2}, "D0312F"),
+        ({"D03106": 1}, "D0312E"),
+        ({"D03106": 0}, "D0312D"),
+        ({}, "D0312D"),
+    ],
+)
+async def test_amf870_backlight_follows_selector(selector: dict[str, int], key: str) -> None:
+    """Test the AMF870 backlight reads and writes the key selected by D03106."""
+    entity, coordinator = _make_light_entity("D0312D", 100, model="AMF870")
+    entity._handle_coordinator_update = lambda: None
+    coordinator.data = {"D0312D": 100, "D0312E": 100, "D0312F": 100} | selector | {key: 20}
+
+    assert entity.unique_id == "AMF870-light-branch-id-d0312d"
+    assert entity.brightness == 51
+
+    await entity.async_turn_on(brightness=128)
+    coordinator.async_set_control_value.assert_awaited_with(key, 50)
+
+    await entity.async_turn_off()
+    coordinator.async_set_control_value.assert_awaited_with(key, 0)
+    assert not entity.is_on
+
+
+async def test_amf765_backlight_ignores_selector() -> None:
+    """Test the selector only applies to models that declare it."""
+    entity, coordinator = _make_light_entity("D0312D", 100, model="AMF765")
+    coordinator.data = {"D0312D": 100, "D0312F": 20, "D03106": 2}
+    assert entity.brightness == 255
+
+
+def test_amf870_nudge_does_not_write_the_display_key() -> None:
+    """Test the AMF870 status nudge stays on D0312D, so the display does not blink."""
+    _, coordinator = _make_light_entity("D0312D", 100, model="AMF870")
+    coordinator.data = {"D0312D": 100, "D0312F": 20, "D03106": 2}
+    assert {key for key, _ in coordinator._build_status_nudge()} == {"D0312D"}

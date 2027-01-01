@@ -96,7 +96,17 @@ class PhilipsLight(PhilipsAirPurifierEntity, LightEntity):  # pyright: ignore[re
             self._attr_supported_color_modes = {ColorMode.ONOFF}
 
         self._attr_unique_id = f"{coordinator.model}-{coordinator.device_id}-{kind.lower()}"
-        self.kind = kind.partition("#")[0]
+        self._default_key = kind.partition("#")[0]
+        self._key_selector = coordinator.model_config.light_key_selectors.get(kind)
+
+    @property
+    def kind(self) -> str:
+        """Return the wire key that drives this light in the current status."""
+        if self._key_selector is None:
+            return self._default_key
+        selector, keys = self._key_selector
+        value = self._device_status.get(selector)
+        return keys.get(value, self._default_key) if isinstance(value, int) else self._default_key
 
     @property
     def is_on(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -161,13 +171,15 @@ class PhilipsLight(PhilipsAirPurifierEntity, LightEntity):  # pyright: ignore[re
         if value is None:
             return
 
-        await self.coordinator.async_set_control_value(self.kind, value)
-        self._device_status[self.kind] = value
+        key = self.kind
+        await self.coordinator.async_set_control_value(key, value)
+        self._device_status[key] = value
         self._handle_coordinator_update()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the light off."""
         self._attr_effect = EFFECT_OFF
-        await self.coordinator.async_set_control_value(self.kind, self._off)
-        self._device_status[self.kind] = self._off
+        key = self.kind
+        await self.coordinator.async_set_control_value(key, self._off)
+        self._device_status[key] = self._off
         self._handle_coordinator_update()

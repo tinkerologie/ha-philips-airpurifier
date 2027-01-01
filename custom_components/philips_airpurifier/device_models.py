@@ -1412,6 +1412,18 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         preset_modes=_AMFXXX_PRESET_MODES,
         speeds=_AMFXXX_SPEEDS,
         lights=[PhilipsApi.NEW2_DISPLAY_BACKLIGHT],
+        # The display has one brightness per room light level, and D03106 reports
+        # the level. The device accepts writes to the other keys, but they don't
+        # change the display. All three levels are confirmed on a device.
+        light_key_selectors={
+            PhilipsApi.NEW2_DISPLAY_BACKLIGHT: (
+                PhilipsApi.NEW2_DISPLAY_BACKLIGHT_SELECTOR,
+                {
+                    1: PhilipsApi.NEW2_DISPLAY_BACKLIGHT_1,
+                    2: PhilipsApi.NEW2_DISPLAY_BACKLIGHT_2,
+                },
+            ),
+        },
         switches=[
             PhilipsApi.NEW2_CHILD_LOCK,
             PhilipsApi.NEW2_BEEP,
@@ -1440,6 +1452,9 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         # full status push; writing the value it already has does not. The two
         # values are a (transient, resting) pair: the coordinator ends on the
         # user's last-known backlight value. See coordinator._build_status_nudge.
+        # Keep D0312D here although the backlight key depends on the room light:
+        # the push only needs a changed value, and D0312D affects the display
+        # only in a bright room.
         status_nudge=[
             (PhilipsApi.NEW2_DISPLAY_BACKLIGHT, 0),
             (PhilipsApi.NEW2_DISPLAY_BACKLIGHT, 100),

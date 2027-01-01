@@ -28,6 +28,11 @@ def _default_nested_map() -> dict[str, dict[str, Any]]:
     return {}
 
 
+def _default_light_key_selectors() -> dict[str, tuple[str, dict[int, str]]]:
+    """Return an empty light key selector map."""
+    return {}
+
+
 def _default_string_list() -> list[str]:
     """Return a typed list default."""
     return []
@@ -67,6 +72,10 @@ class DeviceModelConfig:
     speeds: dict[str, dict[str, Any]] = field(default_factory=_default_nested_map)
     switches: list[str] = field(default_factory=_default_string_list)
     lights: list[str] = field(default_factory=_default_string_list)
+    # Lights whose wire key depends on another status value, as
+    # {light: (selector key, {selector value: wire key})}. Any other selector
+    # value, or none, uses the light's own key.
+    light_key_selectors: dict[str, tuple[str, dict[int, str]]] = field(default_factory=_default_light_key_selectors)
     selects: list[str] = field(default_factory=_default_string_list)
     numbers: list[str] = field(default_factory=_default_string_list)
     humidifiers: list[str] = field(default_factory=_default_string_list)
