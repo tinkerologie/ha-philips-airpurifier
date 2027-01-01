@@ -15,9 +15,10 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
 
 ### Fixed
 
-- The `AMF870` display backlight entity had no effect on units that report `D03106` = 2. It now
-  reads and writes the key selected by `D03106` (`D0312F` for `2`) instead of always using
-  `D0312D`. The status nudge still uses `D0312D` (#283).
+- The `AMF870` display backlight entity had no effect unless the room was bright. The device keeps
+  a separate brightness for a bright, dim and dark room, and the entity now reads and writes the
+  one for the current room light (`D03106`) instead of always using `D0312D`. Its brightness can
+  therefore change with the room light. The status nudge still uses `D0312D` (#283).
 
 ### Security
 
