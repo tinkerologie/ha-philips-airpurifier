@@ -13,6 +13,12 @@ and this project adheres to [Calendar Versioning](https://calver.org/) (`YYYY.MM
   maintained by `kongo09` and its contributors, in `README.md` as the origin repository for this
   integration (#279).
 
+### Fixed
+
+- The `AMF870` display backlight entity had no effect on units that report `D03106` = 2. It now
+  reads and writes the key selected by `D03106` (`D0312F` for `2`) instead of always using
+  `D0312D`. The status nudge still uses `D0312D` (#283).
+
 ### Security
 
 - Development tooling only (not shipped in the bundled dashboard cards): updated locked

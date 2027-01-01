@@ -434,6 +434,9 @@ class PhilipsApi:
     NEW2_MODEL_ID = "D01S05"
     NEW2_POWER = "D03102"
     NEW2_DISPLAY_BACKLIGHT = "D0312D"
+    NEW2_DISPLAY_BACKLIGHT_SELECTOR = "D03106"  # selects the AMF870 backlight key
+    NEW2_DISPLAY_BACKLIGHT_1 = "D0312E"  # selector 1 (from the Air+ app, untested)
+    NEW2_DISPLAY_BACKLIGHT_2 = "D0312F"  # selector 2
     NEW2_DISPLAY_BACKLIGHT2 = "D03105"
     NEW2_DISPLAY_BACKLIGHT3 = "D03105#1"  # dimmable in 3 steps with auto
     NEW2_DISPLAY_BACKLIGHT4 = "D03105#2"  # dimmable in 3 steps

@@ -1412,6 +1412,17 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         preset_modes=_AMFXXX_PRESET_MODES,
         speeds=_AMFXXX_SPEEDS,
         lights=[PhilipsApi.NEW2_DISPLAY_BACKLIGHT],
+        # The Air+ app picks the backlight key by D03106. Confirmed on a device
+        # only for 2: it echoes D0312D, but only D0312F changes the display.
+        light_key_selectors={
+            PhilipsApi.NEW2_DISPLAY_BACKLIGHT: (
+                PhilipsApi.NEW2_DISPLAY_BACKLIGHT_SELECTOR,
+                {
+                    1: PhilipsApi.NEW2_DISPLAY_BACKLIGHT_1,
+                    2: PhilipsApi.NEW2_DISPLAY_BACKLIGHT_2,
+                },
+            ),
+        },
         switches=[
             PhilipsApi.NEW2_CHILD_LOCK,
             PhilipsApi.NEW2_BEEP,
@@ -1440,6 +1451,8 @@ DEVICE_MODELS: dict[str, DeviceModelConfig] = {
         # full status push; writing the value it already has does not. The two
         # values are a (transient, resting) pair: the coordinator ends on the
         # user's last-known backlight value. See coordinator._build_status_nudge.
+        # Keep D0312D here even where D0312F drives the display: the push only
+        # needs a changed value, and writing D0312F could make the display blink.
         status_nudge=[
             (PhilipsApi.NEW2_DISPLAY_BACKLIGHT, 0),
             (PhilipsApi.NEW2_DISPLAY_BACKLIGHT, 100),
